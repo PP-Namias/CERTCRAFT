@@ -1,0 +1,86 @@
+{
+  "name": "CERTCRAFT Certificate Email Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "certificate-email",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "certificate-email"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get webhook data\nconst items = $input.all();\n\n// CERTCRAFT Brand Colors\nconst colors = {\n  primary: \"#0D74CE\",\n  accent: \"#D18B00\",\n  neutral: {\n    50: \"#f8fafc\",\n    100: \"#f1f5f9\",\n    200: \"#e2e8f0\",\n    300: \"#cbd5e1\",\n    400: \"#94a3b8\",\n    500: \"#64748b\",\n    600: \"#475569\",\n    700: \"#334155\",\n    800: \"#1e293b\",\n    900: \"#0f172a\",\n  },\n};\n\n// Process each item\nfor (const item of items) {\n  const data = item.json.body || item.json;\n  \n  // Convert certificate image from base64\n  let base64Data = data.certificateImage;\n  if (base64Data && base64Data.startsWith(\"data:\")) {\n    base64Data = base64Data.split(\",\")[1];\n  }\n  \n  // Create buffer for attachment\n  const buffer = Buffer.from(base64Data, \"base64\");\n  \n  // Attach certificate as binary data\n  item.binary = {\n    certificate: {\n      data: buffer.toString(\"base64\"),\n      mimeType: \"image/png\",\n      fileName: `${data.recipientName.replace(/\\s+/g, '_')}_Certificate.png`,\n    },\n  };\n  \n  // Create beautiful HTML email\n  const htmlEmail = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>${data.subject}</title>\n  <style>\n    * {\n      margin: 0;\n      padding: 0;\n      box-sizing: border-box;\n    }\n    \n    body {\n      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;\n      line-height: 1.6;\n      color: ${colors.neutral[700]};\n      background-color: ${colors.neutral[50]};\n    }\n    \n    .email-container {\n      max-width: 600px;\n      margin: 0 auto;\n      background-color: white;\n    }\n    \n    .header {\n      background: linear-gradient(135deg, ${colors.primary} 0%, #0a5a9e 100%);\n      padding: 40px 30px;\n      text-align: center;\n    }\n    \n    .header h1 {\n      color: white;\n      font-size: 28px;\n      font-weight: 700;\n      margin-bottom: 10px;\n      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);\n    }\n    \n    .header p {\n      color: rgba(255, 255, 255, 0.9);\n      font-size: 16px;\n    }\n    \n    .content {\n      padding: 40px 30px;\n    }\n    \n    .greeting {\n      font-size: 18px;\n      color: ${colors.neutral[900]};\n      margin-bottom: 20px;\n      font-weight: 600;\n    }\n    \n    .message {\n      font-size: 15px;\n      color: ${colors.neutral[600]};\n      margin-bottom: 30px;\n      line-height: 1.8;\n    }\n    \n    .certificate-info {\n      background-color: ${colors.neutral[50]};\n      border-left: 4px solid ${colors.accent};\n      padding: 20px;\n      margin: 30px 0;\n      border-radius: 4px;\n    }\n    \n    .certificate-info h3 {\n      color: ${colors.neutral[900]};\n      font-size: 16px;\n      margin-bottom: 12px;\n      font-weight: 600;\n    }\n    \n    .certificate-info p {\n      color: ${colors.neutral[600]};\n      font-size: 14px;\n      margin-bottom: 8px;\n    }\n    \n    .certificate-info strong {\n      color: ${colors.neutral[800]};\n      font-weight: 600;\n    }\n    \n    .attachment-notice {\n      background-color: #fef3c7;\n      border: 1px solid #fde047;\n      padding: 16px;\n      border-radius: 8px;\n      margin: 25px 0;\n      text-align: center;\n    }\n    \n    .attachment-notice p {\n      color: #854d0e;\n      font-size: 14px;\n      margin: 0;\n      font-weight: 500;\n    }\n    \n    .attachment-icon {\n      font-size: 24px;\n      margin-bottom: 8px;\n    }\n    \n    .footer {\n      background-color: ${colors.neutral[100]};\n      padding: 30px;\n      text-align: center;\n      border-top: 1px solid ${colors.neutral[200]};\n    }\n    \n    .footer-logo {\n      font-size: 20px;\n      font-weight: 700;\n      color: ${colors.primary};\n      margin-bottom: 12px;\n    }\n    \n    .footer p {\n      color: ${colors.neutral[500]};\n      font-size: 13px;\n      margin-bottom: 8px;\n    }\n    \n    .divider {\n      height: 1px;\n      background-color: ${colors.neutral[200]};\n      margin: 30px 0;\n    }\n    \n    @media only screen and (max-width: 600px) {\n      .header h1 {\n        font-size: 24px;\n      }\n      \n      .content {\n        padding: 30px 20px;\n      }\n    }\n  </style>\n</head>\n<body>\n  <div class=\"email-container\">\n    <div class=\"header\">\n      <h1>🎓 CERTCRAFT</h1>\n      <p>Certificate Generator</p>\n    </div>\n    \n    <div class=\"content\">\n      <div class=\"greeting\">\n        Hello ${data.recipientName},\n      </div>\n      \n      <div class=\"message\">\n        ${data.message || 'Congratulations on your achievement! We are pleased to present your certificate.'}\n      </div>\n      \n      <div class=\"certificate-info\">\n        <h3>📋 Certificate Details</h3>\n        <p><strong>Recipient:</strong> ${data.recipientName}</p>\n        <p><strong>Email:</strong> ${data.recipientEmail}</p>\n        <p><strong>Generated:</strong> ${new Date().toLocaleDateString('en-US', { \n          weekday: 'long', \n          year: 'numeric', \n          month: 'long', \n          day: 'numeric' \n        })}</p>\n      </div>\n      \n      <div class=\"attachment-notice\">\n        <div class=\"attachment-icon\">📎</div>\n        <p>Your certificate is attached to this email as a high-resolution PNG image.</p>\n      </div>\n      \n      <div class=\"divider\"></div>\n      \n      <p style=\"color: ${colors.neutral[600]}; font-size: 14px; margin-bottom: 10px;\">\n        <strong>What to do next:</strong>\n      </p>\n      <ul style=\"color: ${colors.neutral[600]}; font-size: 14px; margin-left: 20px; margin-bottom: 20px;\">\n        <li>Download the attached certificate image</li>\n        <li>Save it to your device for your records</li>\n        <li>Share it on social media or professional networks</li>\n        <li>Print it for physical display</li>\n      </ul>\n      \n      <p style=\"color: ${colors.neutral[500]}; font-size: 13px; margin-top: 30px;\">\n        If you have any questions or need assistance, please don't hesitate to reach out.\n      </p>\n    </div>\n    \n    <div class=\"footer\">\n      <div class=\"footer-logo\">CERTCRAFT</div>\n      <p>Professional Certificate Generation Platform</p>\n      <p style=\"margin-top: 15px;\">© ${new Date().getFullYear()} CERTCRAFT. All rights reserved.</p>\n    </div>\n  </div>\n</body>\n</html>`;\n  \n  // Set output data for Send Email node\n  item.json = {\n    to: data.recipientEmail,\n    subject: data.subject || 'Your Certificate from CERTCRAFT',\n    htmlMessage: htmlEmail,\n    attachments: 'certificate',\n  };\n}\n\nreturn items;"
+      },
+      "id": "code-node",
+      "name": "Format Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "jkrbn99@gmail.com",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.htmlMessage }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "attachments": "certificate"
+        }
+      },
+      "id": "email-node",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [650, 300],
+      "credentials": {
+        "smtp": {
+          "id": "1",
+          "name": "Gmail SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-01-06T00:00:00.000Z",
+  "versionId": "1"
+}
