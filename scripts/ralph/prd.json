@@ -282,8 +282,8 @@
         "pnpm build passes"
       ],
       "priority": 15,
-      "passes": false,
-      "notes": "Next.js App Router has built-in error boundary support via error.tsx and not-found.tsx convention files. These provide graceful degradation for both server and client errors."
+      "passes": true,
+      "notes": "Created error.tsx (route error boundary with retry), not-found.tsx (404 page), global-error.tsx (root error boundary with inline styles). Added logger.ts utility for structured JSON server-side logging. All API routes already had try-catch from prior stories."
     },
     {
       "id": "US-016",

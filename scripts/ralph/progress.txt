@@ -246,3 +246,19 @@ Date: 2026-03-05
 - SMTP check via /api/smtp-settings determines if onboarding should show
 - If SMTP already configured when user first visits dashboard, onboarding auto-marks as completed
 - localStorage is pragmatic for onboarding state -- Firestore would add unnecessary complexity
+
+## US-015: Add error boundary and global error handling (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Created src/app/error.tsx: route-level error boundary with retry button, dashboard link, error digest display
+- Created src/app/not-found.tsx: 404 page with dashboard and home links, large 404 visual
+- Created src/app/global-error.tsx: root error boundary with inline styles (since global CSS may not load), wraps in its own html/body
+- Created src/lib/logger.ts: structured JSON logger with logError, logWarn, logInfo for server-side API logging
+- All API routes already had try-catch from prior stories (US-003 through US-012)
+
+### Key Learnings:
+- global-error.tsx must render its own html/body tags since root layout may have failed
+- global-error.tsx should use inline styles (not Tailwind) since CSS may not be available
+- All API routes already have consistent try-catch + NextResponse.json error format
+- shadcn/ui Button component works fine in global-error since it's a client component
