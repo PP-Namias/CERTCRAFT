@@ -32,3 +32,20 @@ Date: 2026-03-05
 - pnpm workspace requires -w flag to install root dependencies
 - The read_file tool can be out of sync with disk -- always verify with terminal commands when debugging build errors
 - Pre-existing lint errors (29 errors mostly in scripts/*.js require() imports) are NOT from US-001 changes
+
+## US-002: Add security headers and CSP to next.config.ts (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Added comprehensive security headers via async headers() in next.config.ts
+- CSP configured to allow Firebase Auth domains, Google OAuth, inline styles (Tailwind), data: URIs (base64 images), blob: (canvas export)
+- X-Frame-Options: DENY, X-Content-Type-Options: nosniff, HSTS, Referrer-Policy, Permissions-Policy
+- Replaced wildcard ** HTTPS image pattern with specific domains: lh3.googleusercontent.com, firebasestorage.googleapis.com, *.google.com
+- Added 5MB request body size limit in middleware for API POST/PUT/PATCH requests (via Content-Length header check)
+- Added serverExternalPackages: ["firebase-admin"] to next.config.ts
+
+### Key Learnings:
+- Next.js App Router doesn't have a built-in body size config for route handlers -- use Content-Length check in middleware
+- CSP requires 'unsafe-inline' and 'unsafe-eval' for Next.js scripts and Tailwind inline styles
+- Firebase Auth needs connect-src for securetoken.googleapis.com, identitytoolkit.googleapis.com, and wss://*.firebaseio.com
+- frame-src needed for Firebase Auth popup workflow via *.firebaseapp.com and accounts.google.com

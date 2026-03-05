@@ -58,6 +58,9 @@ function decodeJwtPayload(
   }
 }
 
+// Maximum request body size in bytes (5 MB for certificate images)
+const MAX_BODY_SIZE = 5 * 1024 * 1024;
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -68,6 +71,22 @@ export function middleware(request: NextRequest) {
 
   // Handle API routes: require Authorization: Bearer <token>
   if (isApiRoute(pathname)) {
+    // Enforce request body size limit for mutating requests
+    const contentLength = request.headers.get("Content-Length");
+    if (
+      contentLength &&
+      parseInt(contentLength, 10) > MAX_BODY_SIZE &&
+      ["POST", "PUT", "PATCH"].includes(request.method)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Request body too large. Maximum size is ${MAX_BODY_SIZE / (1024 * 1024)} MB`,
+        },
+        { status: 413 }
+      );
+    }
+
     const authHeader = request.headers.get("Authorization");
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {

@@ -37,7 +37,7 @@
         "pnpm build passes"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "Currently next.config.ts has wildcard ** for HTTPS image hosts and no security headers at all. CSP must allow Firebase Auth domains, Google OAuth, and inline styles for Tailwind."
     },
     {
