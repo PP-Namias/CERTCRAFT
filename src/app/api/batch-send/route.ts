@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { updateEmailQueueStatus, getEmailQueue } from "@/lib/db";
 import { sendCertificateEmail } from "@/lib/mailer";
 import { getUserUid } from "@/lib/verify-auth";
+import { checkRateLimit, batchSendLimit } from "@/lib/rate-limiter";
 
 // 1-second delay between sends to respect Gmail rate limits
 const SEND_DELAY_MS = 1000;
@@ -19,6 +20,10 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    // Rate limiting: 2 req/min per user
+    const limitResponse = checkRateLimit("/api/batch-send", uid, batchSendLimit);
+    if (limitResponse) return limitResponse;
 
     const { ids } = await request.json();
 

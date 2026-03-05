@@ -112,3 +112,20 @@ Date: 2026-03-05
 - Adding a column with .default("") allows migration compatibility without ALTER TABLE
 - The batch-send route was using raw db + inArray query; replaced with getEmailQueue(firebaseUid) + client-side ID filter for ownership safety
 - getUserUid returns null for unauthenticated requests; API routes should return 401 early
+
+## US-008: Add rate limiting middleware for API routes (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Created src/lib/rate-limiter.ts with in-memory sliding window rate limiter (Map-based)
+- Pre-configured limits: send-certificate 10/min, batch-send 2/min, email-queue POST 20/min, smtp-settings 5/min, IP fallback 30/min
+- Returns HTTP 429 with Retry-After header when limit exceeded
+- Applied rate limiting in all 4 API route handlers (not middleware)
+- IP fallback for unauthenticated routes via x-forwarded-for header
+- Cleanup timer purges expired entries every 5 minutes (with .unref() to not block exit)
+
+### Key Learnings:
+- Rate limiting in route handlers (not middleware) gives per-route granularity easily
+- Composite key "route:identifier" prevents cross-route count interference
+- setInterval.unref() prevents the cleanup timer from keeping the process alive
+- send-certificate needed uid variable rename to avoid shadowing (uid for rate limit, uidForSend for mailer)

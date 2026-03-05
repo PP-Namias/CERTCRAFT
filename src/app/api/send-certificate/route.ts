@@ -2,9 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { insertEmailHistory } from "@/lib/db";
 import { sendCertificateEmail } from "@/lib/mailer";
 import { getUserUid } from "@/lib/verify-auth";
+import { checkRateLimit, sendCertificateLimit, ipFallbackLimit } from "@/lib/rate-limiter";
 
 export async function POST(request: NextRequest) {
   try {
+    // Rate limiting
+    const uid = getUserUid(request);
+    const identifier = uid || request.headers.get("x-forwarded-for") || "unknown-ip";
+    const limitResponse = checkRateLimit(
+      "/api/send-certificate",
+      identifier,
+      uid ? sendCertificateLimit : ipFallbackLimit
+    );
+    if (limitResponse) return limitResponse;
+
     const body = await request.json();
     // Normalize incoming field names (support both snake_case and camelCase)
     const email = body.email || body.recipient_email || body.recipientEmail;
@@ -36,11 +47,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Get the authenticated user UID (set by middleware)
-    const uid = getUserUid(request) || "anonymous";
+    const uidForSend = uid || "anonymous";
 
     // Send via SMTP (primary) or n8n (fallback) using the mailer module
     const result = await sendCertificateEmail({
-      firebaseUid: uid,
+      firebaseUid: uidForSend,
       recipientEmail: email,
       recipientName: recipientName || "Recipient",
       subject,
@@ -61,7 +72,7 @@ export async function POST(request: NextRequest) {
         providerResponse: result.messageId
           ? JSON.stringify({ messageId: result.messageId, method: result.method })
           : null,
-        senderId: uid !== "anonymous" ? uid : null,
+        senderId: uidForSend !== "anonymous" ? uidForSend : null,
       });
     } catch (historyError) {
       console.error("Failed to record email history:", historyError);

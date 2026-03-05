@@ -152,7 +152,7 @@
         "pnpm build passes"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "notes": "Use a Map<string, {count, windowStart}> for simple in-memory rate limiting. For production, this could be upgraded to Redis, but in-memory works for single-instance deployments. Key by userId for authenticated routes, by IP for public routes."
     },
     {

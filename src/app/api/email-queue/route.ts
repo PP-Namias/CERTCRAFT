@@ -7,6 +7,7 @@ import {
   deleteEmailQueue,
 } from "@/lib/db";
 import { getUserUid } from "@/lib/verify-auth";
+import { checkRateLimit, emailQueuePostLimit } from "@/lib/rate-limiter";
 
 // GET - Fetch all email queue items with filters (scoped to user)
 export async function GET(request: NextRequest) {
@@ -61,6 +62,10 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    // Rate limiting: 20 req/min per user
+    const limitResponse = checkRateLimit("/api/email-queue:POST", uid, emailQueuePostLimit);
+    if (limitResponse) return limitResponse;
 
     const body = await request.json();
     const {

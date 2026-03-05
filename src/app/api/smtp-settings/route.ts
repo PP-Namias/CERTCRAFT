@@ -12,6 +12,7 @@ import {
 import { encrypt, decrypt, maskPassword } from "@/lib/encryption";
 import { getUserUid } from "@/lib/verify-auth";
 import nodemailer from "nodemailer";
+import { checkRateLimit, smtpSettingsLimit } from "@/lib/rate-limiter";
 
 /**
  * GET /api/smtp-settings
@@ -26,6 +27,10 @@ export async function GET(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    // Rate limiting: 5 req/min per user
+    const limitResponse = checkRateLimit("/api/smtp-settings", uid, smtpSettingsLimit);
+    if (limitResponse) return limitResponse;
 
     const settings = await getSmtpSettings(uid);
     if (!settings) {
@@ -88,6 +93,10 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    // Rate limiting: 5 req/min per user
+    const limitResponse = checkRateLimit("/api/smtp-settings", uid, smtpSettingsLimit);
+    if (limitResponse) return limitResponse;
 
     const body = await request.json();
     const { smtpUser, smtpPass, fromName, smtpHost, smtpPort } = body;
@@ -210,6 +219,10 @@ export async function DELETE(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    // Rate limiting: 5 req/min per user
+    const limitResponse = checkRateLimit("/api/smtp-settings", uid, smtpSettingsLimit);
+    if (limitResponse) return limitResponse;
 
     await deleteSmtpSettings(uid);
 
