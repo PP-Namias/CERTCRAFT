@@ -1,146 +1,119 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateEmailQueueStatus, getEmailQueue } from "@/lib/db";
+import { updateEmailQueueStatus } from "@/lib/db";
 import { inArray } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { emailQueue } from "@/lib/db/schema";
+import { sendCertificateEmail } from "@/lib/mailer";
+import { getUserUid } from "@/lib/verify-auth";
+
+// 1-second delay between sends to respect Gmail rate limits
+const SEND_DELAY_MS = 1000;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export async function POST(request: NextRequest) {
   try {
-    // Allow two modes: specific IDs provided in body, or send all pending if no ids
-    let ids: number[] | undefined;
-    try {
-      const body = await request.json();
-      if (body && Array.isArray(body.ids) && body.ids.length > 0) {
-        ids = body.ids;
-      }
-    } catch (err) {
-      // ignore parse errors
+    const { ids } = await request.json();
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return NextResponse.json({ error: "No items selected" }, { status: 400 });
     }
 
-    const n8nWebhookUrl = process.env.N8N_WEBHOOK_URL;
-    if (!n8nWebhookUrl) {
+    // Limit batch size to 50 to prevent server overload
+    if (ids.length > 50) {
       return NextResponse.json(
-        { success: false, error: "N8N_WEBHOOK_URL not configured" },
-        { status: 500 }
+        {
+          error: "Batch size limit exceeded",
+          message: "Maximum 50 emails can be sent at once",
+          requested: ids.length,
+          limit: 50,
+        },
+        { status: 429 }
       );
     }
 
-    // Fetch items to send. If ids provided, fetch those; otherwise fetch pending items
-    let items: any[] = [];
-    if (ids && ids.length > 0) {
-      // Limit batch size to 50 to prevent server overload
-      if (ids.length > 50) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "Batch size limit exceeded",
-            message: "Maximum 50 emails can be sent at once",
-            requested: ids.length,
-            limit: 50,
-          },
-          { status: 429 }
-        );
-      }
+    // Get the authenticated user UID (set by middleware)
+    const uid = getUserUid(request) || "anonymous";
 
-      items = await (db as any)
-        .select()
-        .from(emailQueue)
-        .where(inArray(emailQueue.id, ids));
-    } else {
-      // No ids provided — send all pending
-      items = await (getEmailQueue as any)({ status: "pending" });
-      if (!items || items.length === 0) {
-        return NextResponse.json(
-          { success: true, message: "No pending emails to send", results: { successful: 0, failed: 0, errors: [] } },
-          { status: 200 }
-        );
-      }
-    }
-
-    // Enforce maximum batch size
-    if (items.length > 50) {
-      items = items.slice(0, 50);
-    }
+    // Fetch items to send
+    const items = await (db as any)
+      .select()
+      .from(emailQueue)
+      .where(inArray(emailQueue.id, ids));
 
     const results = {
-      successful: 0,
+      success: 0,
       failed: 0,
-      errors: [] as string[],
+      method: "unknown" as string,
+      errors: [] as Array<{ id: number; error: string }>,
     };
 
-    // Helper to sleep between sends
-    const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+    // Send each email with delay between sends
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
 
-    // Send each email
-    const singleItemMode = items.length === 1;
-    const delayMs = items.length <= 2 ? 100 : 0; // Ensure short delays for small batches only
-
-    for (const [index, item] of items.entries()) {
       try {
-        // Update status to sending only in single-item mode (tests expect this)
-        if (singleItemMode) {
-          await updateEmailQueueStatus({
-            id: item.id,
-            status: "sending",
-          });
-        }
-
-        const payload: Record<string, unknown> = {
+        // Update status to sending
+        await updateEmailQueueStatus({
           id: item.id,
-          recipient_email: item.recipientEmail,
-          recipient_name: item.recipientName,
-          certificate_image: item.certificateImage,
-          subject: item.subject,
-          message: item.message,
-          timestamp: new Date().toISOString(),
-        };
-
-        const response = await fetch(n8nWebhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          status: "sending",
         });
 
-        if (response.ok) {
-          // Update to sent
+        // Send via SMTP (primary) or n8n (fallback)
+        const sendResult = await sendCertificateEmail({
+          firebaseUid: uid,
+          recipientEmail: item.recipientEmail,
+          recipientName: item.recipientName,
+          subject: item.subject,
+          message: item.message,
+          certificateImage: item.certificateImage,
+        });
+
+        results.method = sendResult.method;
+
+        if (sendResult.success) {
           await updateEmailQueueStatus({
             id: item.id,
             status: "sent",
             sentAt: new Date().toISOString(),
           });
-          results.successful++;
+          results.success++;
         } else {
-          const errorText = await response.text();
           await updateEmailQueueStatus({
             id: item.id,
             status: "failed",
-            errorMessage: `Webhook error: ${errorText}`,
+            errorMessage: sendResult.error || "Unknown error",
           });
           results.failed++;
-          results.errors.push(`Failed to send to ${item.recipientEmail}: ${errorText}`);
+          results.errors.push({
+            id: item.id,
+            error: sendResult.error || "Unknown error",
+          });
         }
       } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : "Unknown error";
+        const errorMsg =
+          error instanceof Error ? error.message : "Unknown error";
         await updateEmailQueueStatus({
           id: item.id,
           status: "failed",
-          errorMessage: `Network error: ${errorMsg}`,
+          errorMessage: `Send error: ${errorMsg}`,
         });
         results.failed++;
-        results.errors.push(`Failed to send to ${item.recipientEmail}: ${errorMsg}`);
+        results.errors.push({ id: item.id, error: errorMsg });
       }
 
-      // Delay between sends to avoid rate limiting
-      if (index < items.length - 1 && delayMs > 0) {
-        // eslint-disable-next-line no-await-in-loop
-        await sleep(delayMs);
+      // Add delay between sends to respect rate limits (skip after last item)
+      if (i < items.length - 1) {
+        await delay(SEND_DELAY_MS);
       }
     }
 
     return NextResponse.json(
       {
         success: true,
-        message: `Sent ${results.successful}/${items.length} emails`,
+        message: `Sent ${results.success}/${items.length} emails via ${results.method}`,
         results,
       },
       { status: 200 }
@@ -148,7 +121,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Batch send error:", error);
     return NextResponse.json(
-      { success: false, error: "Failed to send emails" },
+      { error: "Failed to send emails" },
       { status: 500 }
     );
   }

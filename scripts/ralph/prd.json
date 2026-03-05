@@ -77,7 +77,7 @@
         "pnpm build passes"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "Keep the UI simple and instructive. Many users won't know what an App Password is. Include a clear callout box explaining: 1) Go to Google Account > Security > 2-Step Verification, 2) App passwords, 3) Generate for 'Mail', 4) Copy the 16-character password."
     },
     {
@@ -96,7 +96,7 @@
         "pnpm build passes"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "notes": "Gmail free accounts allow ~100 emails/day, Workspace accounts allow ~2000/day. The 1-second delay prevents triggering spam detection. Nodemailer config: { host: 'smtp.gmail.com', port: 587, secure: false, auth: { user, pass }, tls: { rejectUnauthorized: true } }. The email template should include the certificate as both an inline CID image and a downloadable attachment."
     },
     {
