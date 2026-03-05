@@ -226,3 +226,23 @@ Date: 2026-03-05
 - useAuth() hook returns { user, isLoading } not { user, loading } -- property is called isLoading
 - Landing page (/) is already in PUBLIC_PAGE_ROUTES in middleware so no middleware changes needed
 - CSS-only certificate mockup avoids dependency on actual image assets for the preview
+
+## US-014: Add onboarding flow for new users (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Created src/components/onboarding/onboarding-wizard.tsx with 3-step flow
+- Step 1: Welcome with user greeting, overview icons (Design/Configure/Send)
+- Step 2: Gmail SMTP configuration form (reuses same API as settings page)
+- Step 3: Quick Start tutorial with clickable links to Generator, Templates, Tutorials
+- Integrated into dashboard: shows when no SMTP configured and not previously skipped/completed
+- Pre-fills Gmail address and from name from Firebase user profile
+- Skip button always available ("Skip for now")
+- Completion/skip status stored in localStorage (key: certcraft_onboarding_complete)
+- Progress bar at top shows step progress
+
+### Key Learnings:
+- Existing onboarding/ directory had tour.tsx (feature tour) and generator-tour.tsx -- wizard is separate from tour
+- SMTP check via /api/smtp-settings determines if onboarding should show
+- If SMTP already configured when user first visits dashboard, onboarding auto-marks as completed
+- localStorage is pragmatic for onboarding state -- Firestore would add unnecessary complexity

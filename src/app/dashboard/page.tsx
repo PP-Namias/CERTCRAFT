@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import ProtectedRoute from "@/components/auth/protected-route";
 import { useAuth } from "@/hooks/use-auth";
 import OnboardingTour from "@/components/onboarding/tour";
+import OnboardingWizard from "@/components/onboarding/onboarding-wizard";
 import { Mail, Layout, Video, Activity, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 
@@ -23,6 +24,7 @@ function DashboardContent() {
   const router = useRouter();
   const { user } = useAuth();
   const [showTour, setShowTour] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [healthData, setHealthData] = useState<{
     status: string;
     checks: Array<{ name: string; status: string; responseTimeMs: number; details?: string }>;
@@ -41,6 +43,30 @@ function DashboardContent() {
   useEffect(() => {
     fetchHealth();
   }, [fetchHealth]);
+
+  // Check if onboarding wizard should be shown (first-time users without SMTP)
+  useEffect(() => {
+    const onboardingStatus = localStorage.getItem("certcraft_onboarding_complete");
+    if (onboardingStatus) return; // Already completed or skipped
+
+    // Check if user has SMTP configured
+    const checkSmtp = async () => {
+      try {
+        const response = await apiFetch("/api/smtp-settings");
+        const data = await response.json();
+        if (!data.success || !data.configured) {
+          // No SMTP configured -- show onboarding
+          setShowOnboarding(true);
+        } else {
+          // SMTP already configured, mark onboarding as done
+          localStorage.setItem("certcraft_onboarding_complete", "completed");
+        }
+      } catch {
+        // If we can't check, don't block the user
+      }
+    };
+    checkSmtp();
+  }, []);
 
   useEffect(() => {
     // Check if user has seen the tour before
@@ -64,6 +90,11 @@ function DashboardContent() {
 
   return (
     <div className="relative z-10 min-h-screen">
+      {/* Onboarding Wizard (first-time setup) */}
+      {showOnboarding && (
+        <OnboardingWizard onComplete={() => setShowOnboarding(false)} />
+      )}
+
       {/* Onboarding Tour */}
       {showTour && <OnboardingTour onComplete={handleTourComplete} />}
 

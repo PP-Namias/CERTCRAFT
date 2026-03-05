@@ -263,8 +263,8 @@
         "pnpm build passes"
       ],
       "priority": 14,
-      "passes": false,
-      "notes": "The src/components/onboarding/ directory already exists. Check if there's existing onboarding code to build on. The key insight: users need to configure Gmail SMTP as part of onboarding or they'll be stuck."
+      "passes": true,
+      "notes": "Created 3-step onboarding wizard (Welcome, Gmail SMTP setup, Quick Start tutorial). Shows on dashboard when user has no SMTP configured and hasn't skipped. Uses localStorage for completion status. Pre-fills email/name from Firebase user profile."
     },
     {
       "id": "US-015",
