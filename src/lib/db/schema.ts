@@ -15,6 +15,7 @@ const isPostgres = !!process.env.DATABASE_URL;
 // PostgreSQL Schema
 export const emailQueuePg = pgTable("email_queue", {
   id: serial("id").primaryKey(),
+  firebaseUid: pgText("firebase_uid").notNull().default(""),
   recipientEmail: pgText("recipient_email").notNull(),
   recipientName: pgText("recipient_name").notNull(),
   subject: pgText("subject").notNull(),
@@ -29,6 +30,7 @@ export const emailQueuePg = pgTable("email_queue", {
 // SQLite Schema
 export const emailQueueSqlite = sqliteTable("email_queue", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  firebaseUid: text("firebase_uid").notNull().default(""),
   recipientEmail: text("recipient_email").notNull(),
   recipientName: text("recipient_name").notNull(),
   subject: text("subject").notNull(),

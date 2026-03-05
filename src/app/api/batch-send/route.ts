@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateEmailQueueStatus } from "@/lib/db";
-import { inArray } from "drizzle-orm";
-import { db } from "@/lib/db/client";
-import { emailQueue } from "@/lib/db/schema";
+import { updateEmailQueueStatus, getEmailQueue } from "@/lib/db";
 import { sendCertificateEmail } from "@/lib/mailer";
 import { getUserUid } from "@/lib/verify-auth";
 
@@ -15,6 +12,14 @@ function delay(ms: number): Promise<void> {
 
 export async function POST(request: NextRequest) {
   try {
+    const uid = getUserUid(request);
+    if (!uid) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
     const { ids } = await request.json();
 
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
@@ -34,14 +39,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get the authenticated user UID (set by middleware)
-    const uid = getUserUid(request) || "anonymous";
-
-    // Fetch items to send
-    const items = await (db as any)
-      .select()
-      .from(emailQueue)
-      .where(inArray(emailQueue.id, ids));
+    // Fetch items scoped to the authenticated user
+    const allUserItems = await getEmailQueue({ firebaseUid: uid, limit: 200 });
+    const items = allUserItems.filter((item: { id: number }) =>
+      ids.includes(item.id)
+    );
 
     const results = {
       success: 0,
@@ -59,6 +61,7 @@ export async function POST(request: NextRequest) {
         await updateEmailQueueStatus({
           id: item.id,
           status: "sending",
+          firebaseUid: uid,
         });
 
         // Send via SMTP (primary) or n8n (fallback)
@@ -78,6 +81,7 @@ export async function POST(request: NextRequest) {
             id: item.id,
             status: "sent",
             sentAt: new Date().toISOString(),
+            firebaseUid: uid,
           });
           results.success++;
         } else {
@@ -85,6 +89,7 @@ export async function POST(request: NextRequest) {
             id: item.id,
             status: "failed",
             errorMessage: sendResult.error || "Unknown error",
+            firebaseUid: uid,
           });
           results.failed++;
           results.errors.push({
@@ -99,6 +104,7 @@ export async function POST(request: NextRequest) {
           id: item.id,
           status: "failed",
           errorMessage: `Send error: ${errorMsg}`,
+          firebaseUid: uid,
         });
         results.failed++;
         results.errors.push({ id: item.id, error: errorMsg });

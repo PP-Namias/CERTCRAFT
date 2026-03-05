@@ -2,6 +2,7 @@ export type EmailStatus = "pending" | "sending" | "sent" | "failed";
 
 export interface EmailQueueItem {
   id: number;
+  firebaseUid: string;
   recipientEmail: string;
   recipientName: string;
   subject: string;

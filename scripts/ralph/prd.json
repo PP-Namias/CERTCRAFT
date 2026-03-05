@@ -135,7 +135,7 @@
         "pnpm build passes"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": "Currently all queue items are in a shared global pool with a hard 50 limit. With multi-user support, each user gets their own 100-item quota. The firebaseUid comes from the middleware x-user-uid header set in US-001."
     },
     {

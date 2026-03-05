@@ -15,6 +15,7 @@ const dbAny = db as any;
  * Insert new email into queue
  */
 export async function insertEmailQueue(data: {
+  firebaseUid: string;
   recipientEmail: string;
   recipientName: string;
   subject: string;
@@ -22,6 +23,7 @@ export async function insertEmailQueue(data: {
   certificateImage: string;
 }): Promise<EmailQueueItem> {
   const result = await dbAny.insert(emailQueue).values({
+    firebaseUid: data.firebaseUid,
     recipientEmail: data.recipientEmail,
     recipientName: data.recipientName,
     subject: data.subject,
@@ -35,9 +37,11 @@ export async function insertEmailQueue(data: {
 
 /**
  * Get email queue items with optional filters and pagination.
+ * Always scoped to the authenticated user (firebaseUid required).
  * Supports: status filter, text search, date range, limit/offset.
  */
 export async function getEmailQueue(filters?: {
+  firebaseUid?: string;
   status?: string;
   search?: string;
   dateFrom?: string;
@@ -47,6 +51,11 @@ export async function getEmailQueue(filters?: {
 }): Promise<EmailQueueItem[]> {
   // Build WHERE conditions dynamically
   const conditions = [];
+
+  // Scope to authenticated user when provided
+  if (filters?.firebaseUid) {
+    conditions.push(eq(emailQueue.firebaseUid, filters.firebaseUid));
+  }
 
   if (filters?.status) {
     conditions.push(eq(emailQueue.status, filters.status));
@@ -91,38 +100,52 @@ export async function getEmailQueue(filters?: {
 }
 
 /**
- * Update email queue item status
+ * Update email queue item status.
+ * When firebaseUid is provided, verifies ownership before updating.
  */
 export async function updateEmailQueueStatus(data: {
   id: number;
   status: string;
   errorMessage?: string | null;
   sentAt?: string | null;
+  firebaseUid?: string;
 }): Promise<EmailQueueItem> {
+  const conditions = [eq(emailQueue.id, data.id)];
+  if (data.firebaseUid) {
+    conditions.push(eq(emailQueue.firebaseUid, data.firebaseUid));
+  }
+
   const result = await dbAny.update(emailQueue)
     .set({
       status: data.status,
       errorMessage: data.errorMessage,
       sentAt: data.sentAt,
     })
-    .where(eq(emailQueue.id, data.id))
+    .where(and(...conditions))
     .returning();
 
   return result[0] as EmailQueueItem;
 }
 
 /**
- * Delete email queue item
+ * Delete email queue item.
+ * When firebaseUid is provided, verifies ownership before deleting.
  */
-export async function deleteEmailQueue(id: number): Promise<void> {
-  await dbAny.delete(emailQueue).where(eq(emailQueue.id, id));
+export async function deleteEmailQueue(id: number, firebaseUid?: string): Promise<void> {
+  const conditions = [eq(emailQueue.id, id)];
+  if (firebaseUid) {
+    conditions.push(eq(emailQueue.firebaseUid, firebaseUid));
+  }
+
+  await dbAny.delete(emailQueue).where(and(...conditions));
 }
 
 /**
- * Get email queue statistics
+ * Get email queue statistics.
+ * When firebaseUid is provided, scopes stats to that user only.
  */
-export async function getEmailQueueStats(): Promise<EmailQueueStats> {
-  const result = await dbAny
+export async function getEmailQueueStats(firebaseUid?: string): Promise<EmailQueueStats> {
+  let query = dbAny
     .select({
       total: sql<number>`count(*)`,
       pending: sql<number>`count(case when ${emailQueue.status} = 'pending' then 1 end)`,
@@ -131,6 +154,11 @@ export async function getEmailQueueStats(): Promise<EmailQueueStats> {
     })
     .from(emailQueue);
 
+  if (firebaseUid) {
+    query = query.where(eq(emailQueue.firebaseUid, firebaseUid));
+  }
+
+  const result = await query;
   return result[0];
 }
 

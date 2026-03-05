@@ -91,3 +91,24 @@ Date: 2026-03-05
 - The non-null assertion (!) is needed after or() because TypeScript thinks it can return undefined
 - Proxy-based chainable mocks work well for testing Drizzle query builder patterns
 - Consolidating (db as any) to a single dbAny const makes the code cleaner and eslint-disable only needed once
+
+## US-007: Add per-user email queue scoping (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Added firebaseUid column to emailQueue schema (both SQLite and PostgreSQL) with empty string default for migration compatibility
+- Updated insertEmailQueue to require firebaseUid parameter
+- Updated getEmailQueue to filter by firebaseUid (user can only see own items)
+- Updated deleteEmailQueue and updateEmailQueueStatus to verify ownership via firebaseUid
+- Updated getEmailQueueStats to scope stats to authenticated user
+- Updated /api/email-queue route: GET/POST/DELETE/PATCH all extract uid via getUserUid and pass to DB functions
+- Updated /api/batch-send route: requires auth, fetches only user's items, passes uid to all status updates
+- Increased queue limit from 50 to 100 per user
+- Added firebaseUid to EmailQueueItem type interface
+- Removed (db as any) from batch-send route (replaced with getEmailQueue + filter)
+
+### Key Learnings:
+- Per-user scoping needs to be applied at every data access point (read, write, update, delete, stats)
+- Adding a column with .default("") allows migration compatibility without ALTER TABLE
+- The batch-send route was using raw db + inArray query; replaced with getEmailQueue(firebaseUid) + client-side ID filter for ownership safety
+- getUserUid returns null for unauthenticated requests; API routes should return 401 early
