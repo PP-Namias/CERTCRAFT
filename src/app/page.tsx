@@ -1,8 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
+import { useAuth } from "@/hooks/use-auth";
 import { 
   Award, 
   Upload, 
@@ -15,11 +17,29 @@ import {
   CheckCircle2,
   Sparkles,
   Globe,
-  Lock
+  Lock,
+  Send
 } from "lucide-react";
 
 export default function Home() {
   const router = useRouter();
+  const { user, isLoading } = useAuth();
+
+  // Redirect authenticated users to dashboard
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace("/dashboard");
+    }
+  }, [user, isLoading, router]);
+
+  // Show nothing while checking auth (prevents flash of landing page for logged-in users)
+  if (isLoading || user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-(--neutral-50) dark:bg-(--neutral-950)">
+        <div className="animate-pulse text-(--neutral-400)">Loading...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-linear-to-br from-(--primary-50) via-(--neutral-50) to-(--accent-50) dark:from-(--primary-950) dark:via-(--neutral-950) dark:to-(--neutral-900) relative overflow-hidden">
@@ -63,13 +83,24 @@ export default function Home() {
           </div>
           <Button
             onClick={() => router.push("/login")}
+            variant="outline"
+            className="hover:opacity-90 transition-opacity mr-2"
+            style={{
+              borderColor: "var(--primary-500)",
+              color: "var(--primary-600)",
+            }}
+          >
+            Sign In
+          </Button>
+          <Button
+            onClick={() => router.push("/login")}
             style={{
               backgroundColor: "var(--primary-500)",
               color: "white",
             }}
             className="hover:opacity-90 transition-opacity shadow-lg"
           >
-            Sign In
+            Get Started Free
           </Button>
         </div>
       </header>
@@ -98,8 +129,9 @@ export default function Home() {
           </h1>
 
           <p className="text-xl text-(--neutral-600) dark:text-(--neutral-300) mb-10 max-w-3xl mx-auto leading-relaxed">
-            Design, customize, and download professional certificates with our
-            intuitive drag-and-drop editor. <span className="font-semibold text-(--primary-600) dark:text-(--primary-400)">Open-source and 100% free</span> to use.
+            Design, customize, and send professional certificates with our
+            intuitive drag-and-drop editor. Batch generate hundreds at once and deliver them
+            via your own Gmail SMTP. <span className="font-semibold text-(--primary-600) dark:text-(--primary-400)">Open-source and 100% free</span> to use.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
@@ -112,7 +144,7 @@ export default function Home() {
                 color: "white",
               }}
             >
-              Get Started
+              Get Started Free
             </Button>
             <Button
               size="lg"
@@ -167,6 +199,47 @@ export default function Home() {
                 <Users className="w-10 h-10 inline-block" />
               </div>
               <div className="text-sm text-(--neutral-600) dark:text-(--neutral-400) font-medium">Batch Processing</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sample Certificate Preview */}
+        <div className="mt-24 max-w-4xl mx-auto">
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center gap-2 bg-(--primary-100) dark:bg-(--primary-900) text-(--primary-700) dark:text-(--primary-200) px-4 py-2 rounded-full text-sm font-semibold mb-4">
+              Preview
+            </div>
+            <h2 className="text-3xl font-bold text-(--neutral-800) dark:text-(--neutral-100)" style={{ fontFamily: "Merriweather, serif" }}>
+              Professional Results
+            </h2>
+          </div>
+          <div className="relative group">
+            <div className="absolute -inset-4 bg-linear-to-r from-(--primary-200) via-(--accent-200) to-(--primary-200) dark:from-(--primary-800) dark:via-(--accent-800) dark:to-(--primary-800) rounded-3xl opacity-50 blur-2xl group-hover:opacity-75 transition-opacity"></div>
+            <div className="relative bg-white dark:bg-(--neutral-900) rounded-2xl shadow-2xl border border-(--neutral-200) dark:border-(--neutral-700) overflow-hidden">
+              {/* Certificate mockup rendered with CSS */}
+              <div className="aspect-[1.414/1] bg-linear-to-br from-amber-50 via-white to-amber-50 dark:from-amber-950/30 dark:via-(--neutral-900) dark:to-amber-950/30 p-8 md:p-16 flex flex-col items-center justify-center text-center relative">
+                <div className="absolute inset-4 border-2 border-amber-300/50 dark:border-amber-700/50 rounded-lg"></div>
+                <div className="absolute inset-6 border border-amber-200/30 dark:border-amber-800/30 rounded-lg"></div>
+                <Award className="w-16 h-16 text-amber-500 mb-4" />
+                <p className="text-xs uppercase tracking-[0.3em] text-(--neutral-500) dark:text-(--neutral-400) mb-2">Certificate of Completion</p>
+                <h3 className="text-2xl md:text-4xl font-bold text-(--neutral-800) dark:text-(--neutral-100) mb-2" style={{ fontFamily: "Merriweather, serif" }}>
+                  Jane Doe
+                </h3>
+                <p className="text-sm text-(--neutral-600) dark:text-(--neutral-400) mb-4 max-w-md">
+                  Has successfully completed the Advanced Web Development course with distinction
+                </p>
+                <div className="flex items-center gap-8 text-xs text-(--neutral-500) dark:text-(--neutral-400)">
+                  <div>
+                    <p className="font-semibold">Date</p>
+                    <p>January 15, 2026</p>
+                  </div>
+                  <div className="w-16 h-px bg-amber-400"></div>
+                  <div>
+                    <p className="font-semibold">Instructor</p>
+                    <p className="italic">John Smith</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -264,14 +337,14 @@ export default function Home() {
                 <Mail className="w-7 h-7" style={{ color: "var(--primary-600)" }} />
               </div>
               <h3 className="text-xl font-bold mb-3 text-(--neutral-800) dark:text-(--neutral-100)">
-                Email Automation
+                Gmail Email Delivery
               </h3>
               <p className="text-(--neutral-600) dark:text-(--neutral-400) leading-relaxed">
-                Automatically send certificates via email with n8n integration. Queue management and delivery tracking included.
+                Send certificates directly via your own Gmail SMTP. Configure your credentials once, then deliver certificates with a single click.
               </p>
               <div className="mt-4 flex items-center gap-2 text-sm text-(--primary-600) dark:text-(--primary-400) font-medium">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>n8n Integration</span>
+                <span>Gmail SMTP Integration</span>
               </div>
             </div>
 
@@ -309,7 +382,7 @@ export default function Home() {
                 Secure & Private
               </h3>
               <p className="text-(--neutral-600) dark:text-(--neutral-400) leading-relaxed">
-                Your data stays secure with session-based authentication and local processing. No data sent to third parties.
+                Firebase authentication, AES-256 encrypted SMTP credentials, and per-user data isolation. Your data stays yours.
               </p>
               <div className="mt-4 flex items-center gap-2 text-sm text-(--primary-600) dark:text-(--primary-400) font-medium">
                 <CheckCircle2 className="w-4 h-4" />
@@ -328,22 +401,21 @@ export default function Home() {
               How It Works
             </div>
             <h2 className="text-4xl font-bold mb-4 text-(--neutral-800) dark:text-(--neutral-100)" style={{ fontFamily: "Merriweather, serif" }}>
-              Simple 4-Step Process
+              Simple 3-Step Process
             </h2>
             <p className="text-lg text-(--neutral-600) dark:text-(--neutral-300)">
-              Create professional certificates in just a few clicks
+              Design, upload, and send -- all in minutes
             </p>
           </div>
 
           <div className="relative">
-            <div className="hidden lg:block absolute top-12 left-0 w-full h-0.5 bg-linear-to-r from-(--primary-200) via-(--primary-400) to-(--primary-200) dark:from-(--primary-800) dark:via-(--primary-600) dark:to-(--primary-800)"></div>
+            <div className="hidden lg:block absolute top-12 left-[16%] w-[68%] h-0.5 bg-linear-to-r from-(--primary-200) via-(--primary-400) to-(--primary-200) dark:from-(--primary-800) dark:via-(--primary-600) dark:to-(--primary-800)"></div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
               {[
-                { step: "1", title: "Choose Template", description: "Select from our library or upload your own", icon: Upload },
-                { step: "2", title: "Add Content", description: "Add names, text, and images", icon: Edit3 },
-                { step: "3", title: "Customize", description: "Adjust fonts, colors, and positioning", icon: Sparkles },
-                { step: "4", title: "Download", description: "Export as high-quality image", icon: Download },
+                { step: "1", title: "Design Certificate", description: "Upload a template or start from scratch. Drag and drop text, logos, and signatures with our visual editor.", icon: Edit3 },
+                { step: "2", title: "Upload Recipients", description: "Import a JSON or CSV file with recipient names, emails, and custom fields for batch personalization.", icon: Users },
+                { step: "3", title: "Send via Email", description: "Generate certificates and deliver them instantly through your own Gmail SMTP. Track delivery status in real time.", icon: Send },
               ].map((item) => {
                 const Icon = item.icon;
                 return (

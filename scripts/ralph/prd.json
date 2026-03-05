@@ -244,8 +244,8 @@
         "pnpm build passes"
       ],
       "priority": 13,
-      "passes": false,
-      "notes": "The current landing page likely requires auth. Making it public with a clear value proposition is key for 'available to anyone'. Keep it clean and professional -- no emojis per repo policy."
+      "passes": true,
+      "notes": "Redesigned landing page with auth gate (redirects logged-in users to /dashboard), updated features to highlight Gmail SMTP, 3-step How It Works (Design/Upload/Send), added CSS certificate preview mockup. useAuth hook exposes isLoading not loading."
     },
     {
       "id": "US-014",

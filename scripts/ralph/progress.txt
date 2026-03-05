@@ -206,3 +206,23 @@ Date: 2026-03-05
 - insertEmailHistory function also existed from US-001 but needed firebaseUid/method support
 - getEmailHistory deliberately excludes message and certificateImage columns to keep response lightweight
 - email-history API route does NOT need to be in PUBLIC_API_ROUTES since it requires authentication
+
+## US-013: Add public landing page with auth gate (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Added auth gate: useAuth() check redirects authenticated users to /dashboard
+- Loading spinner shown while auth state resolves (prevents flash of landing page)
+- Updated hero description to mention Gmail SMTP and batch generation
+- Updated header with both "Sign In" (outline) and "Get Started Free" (primary) buttons
+- CTA button text changed to "Get Started Free"
+- Updated Email Automation feature card to "Gmail Email Delivery" with SMTP messaging
+- Updated Security card to mention AES-256 encryption and Firebase auth
+- Changed How It Works from 4 steps to 3: Design Certificate -> Upload Recipients -> Send via Email
+- Added certificate preview mockup section (pure CSS, no image dependency) between stats and features
+- Added Send import from lucide-react for the new step icon
+
+### Key Learnings:
+- useAuth() hook returns { user, isLoading } not { user, loading } -- property is called isLoading
+- Landing page (/) is already in PUBLIC_PAGE_ROUTES in middleware so no middleware changes needed
+- CSS-only certificate mockup avoids dependency on actual image assets for the preview
