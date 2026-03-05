@@ -77,11 +77,11 @@ jobs:
           );
           
           if (failed.length > 0) {
-            console.error('❌ Coverage threshold not met for:', failed.join(', '));
+            console.error('Coverage threshold not met for:', failed.join(', '));
             process.exit(1);
           }
           
-          console.log('✅ Coverage thresholds passed!');
+          console.log('Coverage thresholds passed!');
           "
         continue-on-error: true
       
@@ -165,7 +165,7 @@ jobs:
             warnings=$(grep -i "warning" build.log | wc -l)
             echo "Build warnings found: $warnings"
             if [ $warnings -gt 10 ]; then
-              echo "❌ Too many build warnings ($warnings). Please review."
+              echo "Too many build warnings ($warnings). Please review."
               exit 1
             fi
           fi

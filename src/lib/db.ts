@@ -1,8 +1,15 @@
-import { db } from "./db/client";
+﻿import { db } from "./db/client";
 import { emailQueue, emailHistory, userSmtpSettings } from "./db/schema";
 import type { UserSmtpSettings } from "./db/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, like, and, gte, lte, or } from "drizzle-orm";
 import { EmailQueueItem, EmailQueueStats } from "@/types/email-queue";
+
+// Type-safe wrapper for Drizzle operations across SQLite/PostgreSQL.
+// The runtime db instance and table schemas are compatible at the API level,
+// but TypeScript cannot unify the two different Drizzle driver types.
+// We use a single cast to `any` here and type the return values explicitly.
+// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any
+const dbAny = db as any;
 
 /**
  * Insert new email into queue
@@ -14,7 +21,7 @@ export async function insertEmailQueue(data: {
   message: string;
   certificateImage: string;
 }): Promise<EmailQueueItem> {
-  const result = await (db as any).insert(emailQueue).values({
+  const result = await dbAny.insert(emailQueue).values({
     recipientEmail: data.recipientEmail,
     recipientName: data.recipientName,
     subject: data.subject,
@@ -27,21 +34,59 @@ export async function insertEmailQueue(data: {
 }
 
 /**
- * Get email queue items with optional filters
+ * Get email queue items with optional filters and pagination.
+ * Supports: status filter, text search, date range, limit/offset.
  */
 export async function getEmailQueue(filters?: {
   status?: string;
   search?: string;
   dateFrom?: string;
   dateTo?: string;
+  limit?: number;
+  offset?: number;
 }): Promise<EmailQueueItem[]> {
-  // For now, return all items - filtering can be added later
-  const result = await (db as any)
-    .select()
-    .from(emailQueue)
-    .orderBy(sql`${emailQueue.createdAt} DESC`)
-    .limit(50);
+  // Build WHERE conditions dynamically
+  const conditions = [];
 
+  if (filters?.status) {
+    conditions.push(eq(emailQueue.status, filters.status));
+  }
+
+  if (filters?.search) {
+    const pattern = `%${filters.search}%`;
+    conditions.push(
+      or(
+        like(emailQueue.recipientName, pattern),
+        like(emailQueue.recipientEmail, pattern)
+      )!
+    );
+  }
+
+  if (filters?.dateFrom) {
+    conditions.push(gte(emailQueue.createdAt, filters.dateFrom));
+  }
+
+  if (filters?.dateTo) {
+    conditions.push(lte(emailQueue.createdAt, filters.dateTo));
+  }
+
+  const pageLimit = filters?.limit ?? 50;
+  const pageOffset = filters?.offset ?? 0;
+
+  let query = dbAny
+    .select()
+    .from(emailQueue);
+
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions));
+  }
+
+  query = query
+    .orderBy(sql`${emailQueue.createdAt} DESC`)
+    .limit(pageLimit)
+    .offset(pageOffset);
+
+  const result = await query;
   return result as EmailQueueItem[];
 }
 
@@ -54,7 +99,7 @@ export async function updateEmailQueueStatus(data: {
   errorMessage?: string | null;
   sentAt?: string | null;
 }): Promise<EmailQueueItem> {
-  const result = await (db as any).update(emailQueue)
+  const result = await dbAny.update(emailQueue)
     .set({
       status: data.status,
       errorMessage: data.errorMessage,
@@ -70,14 +115,14 @@ export async function updateEmailQueueStatus(data: {
  * Delete email queue item
  */
 export async function deleteEmailQueue(id: number): Promise<void> {
-  await (db as any).delete(emailQueue).where(eq(emailQueue.id, id));
+  await dbAny.delete(emailQueue).where(eq(emailQueue.id, id));
 }
 
 /**
  * Get email queue statistics
  */
 export async function getEmailQueueStats(): Promise<EmailQueueStats> {
-  const result = await (db as any)
+  const result = await dbAny
     .select({
       total: sql<number>`count(*)`,
       pending: sql<number>`count(case when ${emailQueue.status} = 'pending' then 1 end)`,
@@ -94,7 +139,7 @@ export async function getEmailQueueStats(): Promise<EmailQueueStats> {
  */
 export async function testConnection(): Promise<boolean> {
   try {
-    await (db as any).select().from(emailQueue).limit(1);
+    await dbAny.select().from(emailQueue).limit(1);
     return true;
   } catch (error) {
     console.error("Database connection test failed:", error);
@@ -117,7 +162,7 @@ export async function insertEmailHistory(data: {
   providerResponse?: string | null;
   senderId?: string | null;
 }) {
-  const result = await (db as any).insert(emailHistory).values({
+  const result = await dbAny.insert(emailHistory).values({
     recipientEmail: data.recipientEmail,
     recipientName: data.recipientName,
     subject: data.subject,
@@ -141,7 +186,7 @@ export async function insertEmailHistory(data: {
 export async function getSmtpSettings(
   firebaseUid: string
 ): Promise<UserSmtpSettings | null> {
-  const result = await (db as any)
+  const result = await dbAny
     .select()
     .from(userSmtpSettings)
     .where(eq(userSmtpSettings.firebaseUid, firebaseUid))
@@ -175,7 +220,7 @@ export async function upsertSmtpSettings(data: {
     updatedAt: now,
   };
 
-  const result = await (db as any)
+  const result = await dbAny
     .insert(userSmtpSettings)
     .values(values)
     .onConflictDoUpdate({
@@ -201,7 +246,7 @@ export async function upsertSmtpSettings(data: {
 export async function deleteSmtpSettings(
   firebaseUid: string
 ): Promise<void> {
-  await (db as any)
+  await dbAny
     .delete(userSmtpSettings)
     .where(eq(userSmtpSettings.firebaseUid, firebaseUid));
 }

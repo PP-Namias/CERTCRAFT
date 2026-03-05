@@ -221,11 +221,12 @@ describe('BatchGenerator', () => {
 
     await waitFor(() => {
       const generateButton = screen.getByRole('button', { name: /Generate & Queue/i });
+      expect(generateButton).toBeEnabled()
       fireEvent.click(generateButton);
     });
 
     // Should show progress indicator
-    expect(screen.getByText(/Queueing certificates/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Queueing certificates/i)).toBeInTheDocument());
   });
 
   it('shows success message after completion', async () => {
@@ -390,5 +391,28 @@ describe('BatchGenerator', () => {
 
     // Should take at least 100ms delay between generations
     expect(endTime - startTime).toBeGreaterThanOrEqual(100);
+  });
+
+  it('calls BatchCertificateGenerator.generateBatch when file uploaded', async () => {
+    const parseMock = require('@/lib/batch-generator').parseRecipientsFile;
+    parseMock.mockResolvedValueOnce([{ name: 'Alice', email: 'alice@example.com' }]);
+
+    const MockBatch = require('@/lib/batch-generator').BatchCertificateGenerator;
+    const generateSpy = jest.fn().mockResolvedValue(true);
+    MockBatch.mockImplementation(() => ({ generateBatch: generateSpy, generatePreview: jest.fn() }));
+
+    render(<BatchGenerator {...defaultProps} />);
+
+    const file = new File([JSON.stringify({ recipients: [{ name: 'Alice', email: 'alice@example.com' }] })], 'recipients.json', { type: 'application/json' });
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => expect(parseMock).toHaveBeenCalled());
+    // After parsing, the generate button should be shown
+    const generateButton = await screen.findByRole('button', { name: /Generate & Queue/i });
+    expect(generateButton).toBeEnabled()
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(generateSpy).toHaveBeenCalled());
   });
 });

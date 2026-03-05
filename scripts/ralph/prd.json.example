@@ -1,0 +1,51 @@
+{
+  "project": "CERTCRAFT",
+  "branchName": "ralph/example-feature",
+  "description": "Example Feature - Demonstrates the prd.json format for CERTCRAFT",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add example database field",
+      "description": "As a developer, I need to store the new field so it persists across sessions.",
+      "acceptanceCriteria": [
+        "Add column to the appropriate table in src/lib/db/schema.ts",
+        "Update typed functions in src/lib/db.ts",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Display new field in the UI",
+      "description": "As a user, I want to see the new field displayed in the interface.",
+      "acceptanceCriteria": [
+        "Field is visible in the relevant component",
+        "Follows existing shadcn/ui component patterns",
+        "pnpm lint passes",
+        "pnpm build passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Add edit capability for new field",
+      "description": "As a user, I want to edit the new field value.",
+      "acceptanceCriteria": [
+        "Edit control matches existing UI patterns",
+        "Changes persist via API route",
+        "pnpm lint passes",
+        "pnpm build passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

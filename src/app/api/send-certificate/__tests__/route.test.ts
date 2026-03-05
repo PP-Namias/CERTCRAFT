@@ -5,6 +5,11 @@ import { NextRequest } from 'next/server';
 // Mock fetch globally
 global.fetch = jest.fn();
 
+// Mock DB history insertion
+jest.mock('@/lib/db', () => ({
+  insertEmailHistory: jest.fn().mockResolvedValue(true),
+}));
+
 describe('Send Certificate API Route', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -195,6 +200,54 @@ describe('Send Certificate API Route', () => {
 
       expect(sentPayload.timestamp).toBeDefined();
       expect(new Date(sentPayload.timestamp)).toBeInstanceOf(Date);
+    });
+
+    it('inserts email history on n8n success', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ success: true }),
+      });
+
+      const request = new NextRequest('http://localhost:3000/api/send-certificate', {
+        method: 'POST',
+        body: JSON.stringify(validPayload),
+      });
+
+      const response = await POST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.success).toBe(true);
+
+      const db = require('@/lib/db');
+      expect(db.insertEmailHistory).toHaveBeenCalledTimes(1);
+      const arg = db.insertEmailHistory.mock.calls[0][0];
+      expect(arg.recipientEmail).toBe(validPayload.recipient_email);
+      expect(arg.status).toBe('sent');
+    });
+
+    it('returns 429 and records failed history when n8n rate-limits', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: async () => 'rate limited',
+      });
+
+      const request = new NextRequest('http://localhost:3000/api/send-certificate', {
+        method: 'POST',
+        body: JSON.stringify(validPayload),
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(429);
+      expect(json.error).toBeDefined();
+
+      const db = require('@/lib/db');
+      expect(db.insertEmailHistory).toHaveBeenCalledTimes(1);
+      expect(db.insertEmailHistory.mock.calls[0][0].status).toBe('failed');
     });
   });
 });

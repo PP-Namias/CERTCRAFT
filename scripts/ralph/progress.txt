@@ -67,3 +67,27 @@ Date: 2026-03-05
 - SQLite boolean columns use integer mode: integer('col', { mode: 'boolean' })
 - nodemailer.createTransport().verify() tests SMTP connection without sending email
 - AES-256-GCM requires 12-byte IV and produces 16-byte auth tag; store as iv:authTag:ciphertext hex format
+
+## US-004: Build SMTP settings UI page (COMPLETED)
+Date: 2026-03-05
+
+## US-005: Implement Gmail SMTP email sending (COMPLETED)
+Date: 2026-03-05
+
+## US-006: Fix database filter implementation in getEmailQueue (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Updated getEmailQueue in src/lib/db.ts with full filter implementation: status (eq), search (LIKE on recipientName/recipientEmail with OR), dateFrom (gte), dateTo (lte)
+- Added limit (default 50) and offset (default 0) pagination parameters
+- Consolidated all (db as any) casts into single dbAny constant at top of file
+- Added Drizzle imports: like, and, gte, lte, or from drizzle-orm
+- Added 8 unit tests in src/lib/__tests__/db.test.ts covering each filter and combined filters
+- Build, lint, and tests all pass
+
+### Key Learnings:
+- Drizzle ORM where() with and() combinator handles dynamic condition arrays nicely: and(...conditions)
+- or() with LIKE for multi-column text search: or(like(col1, pattern), like(col2, pattern))
+- The non-null assertion (!) is needed after or() because TypeScript thinks it can return undefined
+- Proxy-based chainable mocks work well for testing Drizzle query builder patterns
+- Consolidating (db as any) to a single dbAny const makes the code cleaner and eslint-disable only needed once

@@ -221,3 +221,166 @@ describe('Database Type Structures', () => {
     })
   })
 })
+
+// ========== US-006: getEmailQueue filter and pagination tests ==========
+
+const sampleItems: EmailQueueItem[] = [
+  {
+    id: 1,
+    recipientEmail: 'alice@example.com',
+    recipientName: 'Alice',
+    subject: 'Cert',
+    message: 'Hello',
+    certificateImage: 'data:image/png;base64,abc',
+    status: 'pending',
+    errorMessage: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    sentAt: null,
+  },
+  {
+    id: 2,
+    recipientEmail: 'bob@test.com',
+    recipientName: 'Bob',
+    subject: 'Cert',
+    message: 'Hi',
+    certificateImage: 'data:image/png;base64,def',
+    status: 'sent',
+    errorMessage: null,
+    createdAt: '2026-01-02T00:00:00.000Z',
+    sentAt: '2026-01-02T01:00:00.000Z',
+  },
+]
+
+/**
+ * Creates a Proxy-based chainable mock that records method calls.
+ * Any method call (select, from, where, orderBy, limit, offset) returns
+ * the same proxy; awaiting the proxy resolves with `resolvedData`.
+ */
+function createChainableMock(resolvedData: unknown[] = sampleItems) {
+  const calls: Record<string, jest.Mock> = {}
+
+  const proxy: Record<string, unknown> = new Proxy(calls, {
+    get(target, prop: string) {
+      if (prop === 'then') {
+        // Make the proxy thenable so `await query` resolves
+        return (resolve: (v: unknown) => void) => {
+          resolve(resolvedData)
+          return Promise.resolve(resolvedData)
+        }
+      }
+      if (!target[prop]) {
+        target[prop] = jest.fn().mockReturnValue(proxy)
+      }
+      return target[prop]
+    },
+  })
+
+  return { proxy, calls }
+}
+
+describe('getEmailQueue filters (US-006)', () => {
+  beforeEach(() => {
+    jest.resetModules()
+  })
+
+  it('returns items with default limit 50 and offset 0 when no filters', async () => {
+    const { proxy, calls } = createChainableMock()
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    const result = await getEmailQueue()
+    expect(result).toEqual(sampleItems)
+    expect(calls.select).toHaveBeenCalled()
+    expect(calls.from).toHaveBeenCalled()
+    expect(calls.orderBy).toHaveBeenCalled()
+    expect(calls.limit).toHaveBeenCalledWith(50)
+    expect(calls.offset).toHaveBeenCalledWith(0)
+  })
+
+  it('calls where() when status filter is provided', async () => {
+    const { proxy, calls } = createChainableMock([sampleItems[0]])
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    const result = await getEmailQueue({ status: 'pending' })
+    expect(result).toEqual([sampleItems[0]])
+    expect(calls.where).toHaveBeenCalled()
+  })
+
+  it('calls where() when search filter is provided', async () => {
+    const { proxy, calls } = createChainableMock([sampleItems[0]])
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    const result = await getEmailQueue({ search: 'alice' })
+    expect(result).toEqual([sampleItems[0]])
+    expect(calls.where).toHaveBeenCalled()
+  })
+
+  it('calls where() when dateFrom filter is provided', async () => {
+    const { proxy, calls } = createChainableMock()
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    await getEmailQueue({ dateFrom: '2026-01-01' })
+    expect(calls.where).toHaveBeenCalled()
+  })
+
+  it('calls where() when dateTo filter is provided', async () => {
+    const { proxy, calls } = createChainableMock()
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    await getEmailQueue({ dateTo: '2026-01-03' })
+    expect(calls.where).toHaveBeenCalled()
+  })
+
+  it('calls where() with combined filters', async () => {
+    const { proxy, calls } = createChainableMock([sampleItems[1]])
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    const result = await getEmailQueue({
+      status: 'sent',
+      search: 'bob',
+      dateFrom: '2026-01-02',
+      dateTo: '2026-01-03',
+    })
+    expect(result).toEqual([sampleItems[1]])
+    expect(calls.where).toHaveBeenCalled()
+    expect(calls.limit).toHaveBeenCalledWith(50)
+    expect(calls.offset).toHaveBeenCalledWith(0)
+  })
+
+  it('respects custom limit and offset', async () => {
+    const { proxy, calls } = createChainableMock([sampleItems[0]])
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    const result = await getEmailQueue({ limit: 10, offset: 5 })
+    expect(result).toEqual([sampleItems[0]])
+    expect(calls.limit).toHaveBeenCalledWith(10)
+    expect(calls.offset).toHaveBeenCalledWith(5)
+  })
+
+  it('does not call where() when filters object is empty', async () => {
+    const { proxy, calls } = createChainableMock()
+    jest.doMock('@/lib/db/client', () => ({ db: proxy }))
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getEmailQueue } = require('@/lib/db')
+
+    await getEmailQueue({})
+    // With an empty filters object conditions array stays empty,
+    // so the code skips the where() branch.
+    // The Proxy auto-creates stubs on access, so we verify limit/offset defaults:
+    expect(calls.limit).toHaveBeenCalledWith(50)
+    expect(calls.offset).toHaveBeenCalledWith(0)
+  })
+})

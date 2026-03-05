@@ -1,0 +1,4 @@
+﻿
+> certcraft@0.1.0 build C:\Users\ADMIN\Desktop\PP Namias\CERTCRAFT
+> next build
+

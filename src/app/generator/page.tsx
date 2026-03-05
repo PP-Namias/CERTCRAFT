@@ -1303,6 +1303,7 @@ function GeneratorContent() {
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
               <Button
                 size="sm"
+                data-testid="save-template-btn"
                 variant="outline"
                 onClick={handleSaveTemplate}
                 disabled={!template || savingTemplate || (textElements.length === 0 && imageElements.length === 0)}
@@ -1312,10 +1313,11 @@ function GeneratorContent() {
                 {savingTemplate ? "Saving..." : "Save"}
               </Button>
             </motion.div>
-            {userTemplates.length > 0 && (
+            {Array.isArray(userTemplates) && userTemplates.length > 0 && (
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                 <Button
                   size="sm"
+                  data-testid="my-templates-btn"
                   variant="outline"
                   onClick={() => {
                     // Show simple selection dialog
@@ -1375,6 +1377,7 @@ function GeneratorContent() {
             </motion.div>
             <input
               ref={fileInputRef}
+              data-testid="template-upload-input"
               type="file"
               accept="image/*"
               onChange={handleImageUpload}
@@ -2171,6 +2174,7 @@ function GeneratorContent() {
 
       {/* Mobile Floating Action Button */}
       <motion.button
+        data-testid="toggle-properties"
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setShowPropertiesPanel(!showPropertiesPanel)}
