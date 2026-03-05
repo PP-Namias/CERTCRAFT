@@ -189,3 +189,20 @@ Date: 2026-03-05
 - getUserUid returns null for unauthenticated requests so SMTP check is optional
 - process.uptime() gives Node.js process uptime in seconds
 - testConnection from db.ts already exists and works well for health checks
+
+## US-012: Fix insertEmailHistory and add email history API (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Added firebaseUid (text, notNull, default "") and method (text, default "smtp") columns to emailHistory schema (both PG and SQLite tables)
+- Updated insertEmailHistory function in db.ts to accept optional firebaseUid and method params
+- Added getEmailHistory function in db.ts with pagination (limit/offset), ordered desc by id, scoped by firebaseUid
+- Added desc import from drizzle-orm for ordering
+- Updated send-certificate route to pass firebaseUid and method to insertEmailHistory
+- Created /api/email-history/route.ts GET endpoint (auth required, paginated, scoped to user)
+
+### Key Learnings:
+- emailHistory table already existed in schema.ts (added during US-001 fix) but lacked firebaseUid and method columns
+- insertEmailHistory function also existed from US-001 but needed firebaseUid/method support
+- getEmailHistory deliberately excludes message and certificateImage columns to keep response lightweight
+- email-history API route does NOT need to be in PUBLIC_API_ROUTES since it requires authentication

@@ -55,12 +55,14 @@ export type NewEmailQueue = typeof emailQueue.$inferInsert;
 // PostgreSQL Email History
 export const emailHistoryPg = pgTable("email_history", {
   id: serial("id").primaryKey(),
+  firebaseUid: pgText("firebase_uid").notNull().default(""),
   recipientEmail: pgText("recipient_email").notNull(),
   recipientName: pgText("recipient_name").notNull(),
   subject: pgText("subject").notNull(),
   message: pgText("message").notNull(),
   certificateImage: pgText("certificate_image").notNull(),
   status: pgText("status").notNull().default("sent"),
+  method: pgText("method").default("smtp"),
   errorMessage: pgText("error_message"),
   providerResponse: pgText("provider_response"),
   senderId: pgText("sender_id"),
@@ -70,12 +72,14 @@ export const emailHistoryPg = pgTable("email_history", {
 // SQLite Email History
 export const emailHistorySqlite = sqliteTable("email_history", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  firebaseUid: text("firebase_uid").notNull().default(""),
   recipientEmail: text("recipient_email").notNull(),
   recipientName: text("recipient_name").notNull(),
   subject: text("subject").notNull(),
   message: text("message").notNull(),
   certificateImage: text("certificate_image").notNull(),
   status: text("status").notNull().default("sent"),
+  method: text("method").default("smtp"),
   errorMessage: text("error_message"),
   providerResponse: text("provider_response"),
   senderId: text("sender_id"),

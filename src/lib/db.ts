@@ -1,7 +1,7 @@
 ﻿import { db } from "./db/client";
 import { emailQueue, emailHistory, userSmtpSettings } from "./db/schema";
-import type { UserSmtpSettings } from "./db/schema";
-import { eq, sql, like, and, gte, lte, or } from "drizzle-orm";
+import type { UserSmtpSettings, EmailHistory } from "./db/schema";
+import { eq, sql, like, and, gte, lte, or, desc } from "drizzle-orm";
 import { EmailQueueItem, EmailQueueStats } from "@/types/email-queue";
 
 // Type-safe wrapper for Drizzle operations across SQLite/PostgreSQL.
@@ -180,23 +180,27 @@ export async function testConnection(): Promise<boolean> {
  * Tracks sent and failed email attempts for auditing.
  */
 export async function insertEmailHistory(data: {
+  firebaseUid?: string;
   recipientEmail: string;
   recipientName: string;
   subject: string;
   message: string;
   certificateImage: string;
   status: string;
+  method?: string;
   errorMessage?: string | null;
   providerResponse?: string | null;
   senderId?: string | null;
 }) {
   const result = await dbAny.insert(emailHistory).values({
+    firebaseUid: data.firebaseUid || "",
     recipientEmail: data.recipientEmail,
     recipientName: data.recipientName,
     subject: data.subject,
     message: data.message,
     certificateImage: data.certificateImage,
     status: data.status,
+    method: data.method || "smtp",
     errorMessage: data.errorMessage || null,
     providerResponse: data.providerResponse || null,
     senderId: data.senderId || null,
@@ -277,4 +281,37 @@ export async function deleteSmtpSettings(
   await dbAny
     .delete(userSmtpSettings)
     .where(eq(userSmtpSettings.firebaseUid, firebaseUid));
+}
+
+// ========== Email History Operations ==========
+
+/**
+ * Get email history for a user, ordered by most recent first.
+ * Supports optional limit and offset for pagination.
+ */
+export async function getEmailHistory(
+  firebaseUid: string,
+  options: { limit?: number; offset?: number } = {}
+): Promise<EmailHistory[]> {
+  const { limit = 50, offset = 0 } = options;
+
+  const result = await dbAny
+    .select({
+      id: emailHistory.id,
+      firebaseUid: emailHistory.firebaseUid,
+      recipientEmail: emailHistory.recipientEmail,
+      recipientName: emailHistory.recipientName,
+      subject: emailHistory.subject,
+      status: emailHistory.status,
+      method: emailHistory.method,
+      errorMessage: emailHistory.errorMessage,
+      createdAt: emailHistory.createdAt,
+    })
+    .from(emailHistory)
+    .where(eq(emailHistory.firebaseUid, firebaseUid))
+    .orderBy(desc(emailHistory.id))
+    .limit(limit)
+    .offset(offset);
+
+  return result as EmailHistory[];
 }

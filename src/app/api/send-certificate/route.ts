@@ -56,12 +56,14 @@ export async function POST(request: NextRequest) {
     // Record in email_history regardless of outcome
     try {
       await insertEmailHistory({
+        firebaseUid: uidForSend !== "anonymous" ? uidForSend : "",
         recipientEmail: email,
         recipientName: recipientName || "Recipient",
         subject,
         message,
         certificateImage,
         status: result.success ? "sent" : "failed",
+        method: result.method || "smtp",
         errorMessage: result.error || null,
         providerResponse: result.messageId
           ? JSON.stringify({ messageId: result.messageId, method: result.method })

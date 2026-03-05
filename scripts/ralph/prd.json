@@ -225,8 +225,8 @@
         "pnpm build passes"
       ],
       "priority": 12,
-      "passes": false,
-      "notes": "The send-certificate route calls insertEmailHistory() which is not defined in db.ts. This is likely causing silent failures. Check if it's imported from somewhere else or if it's a bug."
+      "passes": true,
+      "notes": "Added firebaseUid and method columns to emailHistory schema (both PG and SQLite). Updated insertEmailHistory to accept firebaseUid and method params. Added getEmailHistory with pagination. Created /api/email-history route. Updated send-certificate to pass firebaseUid and method."
     },
     {
       "id": "US-013",
