@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, Mail, Layout, Video, ChevronRight, HelpCircle } from "lucide-react";
+import { Home, Mail, Layout, Video, ChevronRight, HelpCircle, Settings } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -60,6 +60,13 @@ export default function SidebarNav() {
       path: "/tutorials",
       color: "text-pink-600 dark:text-pink-400",
       bgColor: "bg-pink-100 dark:bg-pink-900/30",
+    },
+    {
+      name: "Settings",
+      icon: Settings,
+      path: "/settings",
+      color: "text-gray-600 dark:text-gray-400",
+      bgColor: "bg-gray-100 dark:bg-gray-900/30",
     },
   ];
 
