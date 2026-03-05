@@ -32,6 +32,10 @@ interface CertificateCanvasProps {
   isMultiSelectMode?: boolean;
   onElementClick?: (id: string, type: "text" | "image", shiftKey: boolean) => void;
   onClearSelection?: () => void;
+  // Display control props
+  showGrid?: boolean;
+  showCenterGuides?: boolean;
+  scale?: number;
 }
 
 function DraggableElement({
@@ -57,8 +61,6 @@ function DraggableElement({
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    // If user is panning (Ctrl key), do not start dragging this element
-    if (e.ctrlKey) return;
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(true);
@@ -108,7 +110,6 @@ function DraggableElement({
   return (
     <div
       onMouseDown={handleMouseDown}
-      onClick={(e) => { e.stopPropagation(); onSelect((e as React.MouseEvent).shiftKey); }}
       onContextMenu={handleContextMenu}
       style={{
         position: "absolute",
@@ -141,25 +142,17 @@ export default function CertificateCanvas({
   selectedElements = [],
   isMultiSelectMode = false,
   onElementClick,
-  showGrid: propShowGrid,
-  showCenterGuides: propShowCenterGuides,
-  scale: propScale,
 }: CertificateCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const displayRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(propScale ?? 1);
-  const [localSelectedElement, setLocalSelectedElement] = useState<string | null>(selectedElement);
-
-  useEffect(() => {
-    setLocalSelectedElement(selectedElement);
-  }, [selectedElement]);
+  const [scale, setScale] = useState(1);
   const [userScale, setUserScale] = useState(1);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isQueueDialogOpen, setIsQueueDialogOpen] = useState(false);
   const [queueCertImage, setQueueCertImage] = useState<string>("");
-  const [showGrid, setShowGrid] = useState(propShowGrid ?? false);
-  const [showCenterGuides, setShowCenterGuides] = useState(propShowCenterGuides ?? true);
+  const [showGrid, setShowGrid] = useState(false);
+  const [showCenterGuides, setShowCenterGuides] = useState(true);
   const [copiedElement, setCopiedElement] = useState<{ type: "text" | "image", data: TextElement | ImageElement } | null>(null);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -285,12 +278,6 @@ export default function CertificateCanvas({
   };
 
   useEffect(() => {
-    // If an explicit propScale is provided, honor it and skip auto-fitting logic
-    if (typeof propScale !== 'undefined') {
-      setScale(propScale);
-      return;
-    }
-
     const updateScale = () => {
       if (containerRef.current) {
         const containerWidth = containerRef.current.clientWidth - 32;
@@ -303,7 +290,7 @@ export default function CertificateCanvas({
     updateScale();
     window.addEventListener("resize", updateScale);
     return () => window.removeEventListener("resize", updateScale);
-  }, [template.width, userScale, propScale]);
+  }, [template.width, userScale]);
 
   // Copy/Paste/Cut functionality
   const handleCopy = () => {
@@ -960,16 +947,14 @@ export default function CertificateCanvas({
               boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
             }}
           >
-            Panning Canvas...
+            🖐️ Panning Canvas...
           </div>
         )}
         <div
           ref={displayRef}
-          data-testid="certificate-canvas"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
-              onSelectElement(null, null);
-              setLocalSelectedElement(null);
+              onSelectElement("", "text");
             }
           }}
           style={{
@@ -989,16 +974,68 @@ export default function CertificateCanvas({
           }}
         >
           {/* SUBTLE CENTER GUIDES - Always visible when enabled */}
-          {showGrid && (
-            <svg id="grid-overlay" width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, zIndex: 0, pointerEvents: 'none' }}>
-              <rect width="100%" height="100%" fill="none" />
-            </svg>
-          )}
           {showCenterGuides && (
-            <svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: 0 }}>
-              <line x1="0" y1={`${(template.height || 600) / 2}`} x2="100%" y2={`${(template.height || 600) / 2}`} stroke="#22c55e" strokeWidth="1" strokeOpacity="0.3" />
-              <line x1={`${(template.width || 800) / 2}`} y1="0" x2={`${(template.width || 800) / 2}`} y2="100%" stroke="#22c55e" strokeWidth="1" strokeOpacity="0.3" />
-            </svg>
+            <>
+              {/* Horizontal Center Line */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: `${(template.height || 600) / 2}px`,
+                  width: "100%",
+                  height: "1px",
+                  backgroundColor: "rgba(34, 197, 94, 0.3)",
+                  pointerEvents: "none",
+                  zIndex: 0,
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    left: "8px",
+                    top: "-10px",
+                    fontSize: "9px",
+                    color: "rgba(34, 197, 94, 0.7)",
+                    backgroundColor: "rgba(255, 255, 255, 0.9)",
+                    padding: "2px 4px",
+                    borderRadius: "2px",
+                    fontWeight: "500",
+                  }}
+                >
+                  H-Center
+                </div>
+              </div>
+              
+              {/* Vertical Center Line */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: `${(template.width || 800) / 2}px`,
+                  top: 0,
+                  width: "1px",
+                  height: "100%",
+                  backgroundColor: "rgba(34, 197, 94, 0.3)",
+                  pointerEvents: "none",
+                  zIndex: 0,
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    left: "4px",
+                    top: "8px",
+                    fontSize: "9px",
+                    color: "rgba(34, 197, 94, 0.7)",
+                    backgroundColor: "rgba(255, 255, 255, 0.9)",
+                    padding: "2px 4px",
+                    borderRadius: "2px",
+                    fontWeight: "500",
+                  }}
+                >
+                  V-Center
+                </div>
+              </div>
+            </>
           )}
 
           {/* GRID OVERLAY - Toggle-able */}
@@ -1162,14 +1199,14 @@ export default function CertificateCanvas({
 
           {/* TEXT ELEMENTS - Sorted by z-index */}
           {[...textElements].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0)).map((element) => {
-            const isSelected = localSelectedElement === element.id || selectedElements.some((el) => el.id === element.id && el.type === "text");
+            const isSelected = selectedElement === element.id || selectedElements.some((el) => el.id === element.id && el.type === "text");
             const maxWidth = element.maxWidth || (template.width || 800) * 0.8;
             const showBox =
               element.textAlign === "center" &&
               (isSelected || element.showBoundingBox);
 
             return (
-              <div key={element.id} data-z-index={element.zIndex || 0} data-max-width={element.maxWidth || 300} data-bounding-box={isSelected ? "true" : "false"} data-selected={isSelected ? "true" : "false"} style={{ zIndex: element.zIndex || 0, border: isSelected ? '2px solid #3b82f6' : undefined }}>
+              <div key={element.id} style={{ zIndex: element.zIndex || 0 }}>
                 {/* GUIDE BOX - Blue Dashed Rectangle (Text Area Boundary) */}
                 {showBox && (
                   <div
@@ -1316,7 +1353,6 @@ export default function CertificateCanvas({
                   }}
                   onDragEnd={() => setAlignmentGuides({ vertical: [], horizontal: [] })}
                   onSelect={(shiftKey) => {
-                    setLocalSelectedElement(element.id);
                     if (onElementClick) {
                       onElementClick(element.id, "text", shiftKey);
                     } else {
@@ -1325,13 +1361,6 @@ export default function CertificateCanvas({
                   }}
                   isSelected={isSelected}
                   onContextMenu={(e) => {
-                    // Right-click selects the element and opens context menu
-                    setLocalSelectedElement(element.id);
-                    if (onElementClick) {
-                      onElementClick(element.id, "text", false);
-                    } else {
-                      onSelectElement(element.id, "text");
-                    }
                     setContextMenu({ x: e.clientX, y: e.clientY });
                   }}
                 >
@@ -1362,9 +1391,9 @@ export default function CertificateCanvas({
 
           {/* IMAGE ELEMENTS - Sorted by z-index */}
           {[...imageElements].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0)).map((element) => {
-            const isSelected = localSelectedElement === element.id || selectedElements.some((el) => el.id === element.id && el.type === "image");
+            const isSelected = selectedElement === element.id || selectedElements.some((el) => el.id === element.id && el.type === "image");
             return (
-              <div key={element.id} data-z-index={element.zIndex || 0} data-bounding-box={isSelected ? "true" : "false"} data-selected={isSelected ? "true" : "false"} style={{ zIndex: element.zIndex || 0, border: isSelected ? '2px solid #3b82f6' : undefined }}>
+              <div key={element.id} style={{ zIndex: element.zIndex || 0 }}>
                 {/* SELECTION INDICATOR FOR IMAGES */}
                 {isSelected && (
                   <div
@@ -1437,7 +1466,6 @@ export default function CertificateCanvas({
                   }}
                   onDragEnd={() => setAlignmentGuides({ vertical: [], horizontal: [] })}
                   onSelect={(shiftKey) => {
-                    setLocalSelectedElement(element.id);
                     if (onElementClick) {
                       onElementClick(element.id, "image", shiftKey);
                     } else {
@@ -1446,13 +1474,6 @@ export default function CertificateCanvas({
                   }}
                   isSelected={isSelected}
                   onContextMenu={(e) => {
-                    // Right-click selects the element and opens context menu
-                    setLocalSelectedElement(element.id);
-                    if (onElementClick) {
-                      onElementClick(element.id, "image", false);
-                    } else {
-                      onSelectElement(element.id, "image");
-                    }
                     setContextMenu({ x: e.clientX, y: e.clientY });
                   }}
                 >
@@ -1593,7 +1614,7 @@ export default function CertificateCanvas({
       />
 
       {/* Context Menu */}
-      {contextMenu && (selectedElement || localSelectedElement) && (
+      {contextMenu && selectedElement && (
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}

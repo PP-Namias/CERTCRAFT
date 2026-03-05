@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Mail, Loader2, Check, X } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface EmailDialogProps {
   isOpen: boolean;
@@ -69,11 +70,8 @@ export default function EmailDialog({
         recipientName: recipientName,
       };
 
-      const response = await fetch("/api/send-certificate", {
+      const response = await apiFetch("/api/send-certificate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify(payload),
       });
 

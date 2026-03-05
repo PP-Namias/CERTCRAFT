@@ -15,6 +15,7 @@ import {
   EmailQueueStats,
 } from "@/types/email-queue";
 import { ArrowLeft, Mail, Loader2 } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 export default function EmailQueuePage() {
   const router = useRouter();
@@ -41,7 +42,7 @@ export default function EmailQueuePage() {
       if (filters.dateFrom) params.append("dateFrom", filters.dateFrom);
       if (filters.dateTo) params.append("dateTo", filters.dateTo);
 
-      const response = await fetch(`/api/email-queue?${params.toString()}`);
+      const response = await apiFetch(`/api/email-queue?${params.toString()}`);
       const data = await response.json();
 
       if (data.success) {
@@ -79,9 +80,8 @@ export default function EmailQueuePage() {
 
     setIsSending(true);
     try {
-      const response = await fetch("/api/batch-send", {
+      const response = await apiFetch("/api/batch-send", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: selectedIds }),
       });
 
@@ -122,9 +122,8 @@ export default function EmailQueuePage() {
       );
 
       // Call the send-certificate API which uses n8n webhook
-      const response = await fetch("/api/send-certificate", {
+      const response = await apiFetch("/api/send-certificate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: item.recipientEmail,
           subject: item.subject,
@@ -138,9 +137,8 @@ export default function EmailQueuePage() {
 
       if (data.success) {
         // Update status to "sent" in database
-        await fetch("/api/update-status", {
+        await apiFetch("/api/update-status", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: item.id,
             status: "sent",
@@ -152,9 +150,8 @@ export default function EmailQueuePage() {
         fetchQueue();
       } else {
         // Mark as failed
-        await fetch("/api/update-status", {
+        await apiFetch("/api/update-status", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: item.id,
             status: "failed",
@@ -170,9 +167,8 @@ export default function EmailQueuePage() {
 
       // Mark as failed on network error
       try {
-        await fetch("/api/update-status", {
+        await apiFetch("/api/update-status", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: id,
             status: "failed",
@@ -203,7 +199,7 @@ export default function EmailQueuePage() {
     try {
       await Promise.all(
         selectedIds.map((id) =>
-          fetch(`/api/email-queue?id=${id}`, { method: "DELETE" })
+          apiFetch(`/api/email-queue?id=${id}`, { method: "DELETE" })
         )
       );
 
@@ -222,7 +218,7 @@ export default function EmailQueuePage() {
     if (!confirmed) return;
 
     try {
-      await fetch(`/api/email-queue?id=${id}`, { method: "DELETE" });
+      await apiFetch(`/api/email-queue?id=${id}`, { method: "DELETE" });
       fetchQueue();
       alert("Deleted successfully!");
     } catch (error) {

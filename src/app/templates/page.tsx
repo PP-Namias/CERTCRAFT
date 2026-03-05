@@ -7,6 +7,7 @@ import ProtectedRoute from "@/components/auth/protected-route";
 import SidebarNav from "@/components/layout/sidebar-nav";
 import { ArrowLeft, Upload, Trash2, Download, Eye, Edit2 } from "lucide-react";
 import Image from "next/image";
+import { apiFetch } from "@/lib/api-client";
 
 interface Template {
   id: string;
@@ -51,7 +52,7 @@ function TemplatesContent() {
 
     // Check for custom templates in public/templates/
     try {
-      const customResponse = await fetch("/api/templates/list");
+      const customResponse = await apiFetch("/api/templates/list");
       if (customResponse.ok) {
         const customTemplates = await customResponse.json();
         foundTemplates.push(...customTemplates);

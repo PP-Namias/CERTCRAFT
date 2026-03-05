@@ -145,6 +145,8 @@ export default function BatchGenerator({
       } else if (file.name.endsWith(".json")) {
         // Parse JSON
         parsedRecipients = await parseRecipientsFile(file);
+      } else {
+        throw new Error("Unsupported file format. Please upload a .csv or .json file.");
       }
       // eslint-disable-next-line no-console
       console.log('parseRecipientsFile returned:', parsedRecipients);

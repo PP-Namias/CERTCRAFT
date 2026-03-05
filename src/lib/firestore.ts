@@ -392,14 +392,14 @@ export async function updateCertificateStatus(
  * Get current authenticated user ID
  */
 export function getCurrentUserId(): string | null {
-  return auth.currentUser?.uid || null;
+  return auth?.currentUser?.uid || null;
 }
 
 /**
  * Check if user is authenticated
  */
 export function isAuthenticated(): boolean {
-  return auth.currentUser !== null;
+  return auth?.currentUser !== null && auth?.currentUser !== undefined;
 }
 
 /**

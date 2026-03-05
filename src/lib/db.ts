@@ -1,5 +1,5 @@
 import { db } from "./db/client";
-import { emailQueue } from "./db/schema";
+import { emailQueue, emailHistory } from "./db/schema";
 import { eq, sql } from "drizzle-orm";
 import { EmailQueueItem, EmailQueueStats } from "@/types/email-queue";
 
@@ -99,4 +99,34 @@ export async function testConnection(): Promise<boolean> {
     console.error("Database connection test failed:", error);
     return false;
   }
+}
+
+/**
+ * Insert a record into email_history table.
+ * Tracks sent and failed email attempts for auditing.
+ */
+export async function insertEmailHistory(data: {
+  recipientEmail: string;
+  recipientName: string;
+  subject: string;
+  message: string;
+  certificateImage: string;
+  status: string;
+  errorMessage?: string | null;
+  providerResponse?: string | null;
+  senderId?: string | null;
+}) {
+  const result = await (db as any).insert(emailHistory).values({
+    recipientEmail: data.recipientEmail,
+    recipientName: data.recipientName,
+    subject: data.subject,
+    message: data.message,
+    certificateImage: data.certificateImage,
+    status: data.status,
+    errorMessage: data.errorMessage || null,
+    providerResponse: data.providerResponse || null,
+    senderId: data.senderId || null,
+  }).returning();
+
+  return result[0];
 }

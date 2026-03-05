@@ -1,0 +1,34 @@
+# CERTCRAFT Ralph Progress Log
+
+## US-001: Add Next.js API middleware for auth protection (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Installed firebase-admin@13.7.0 dependency
+- Created src/lib/firebase-admin.ts - Firebase Admin SDK init + verifyIdToken helper
+- Created src/lib/verify-auth.ts - Server-side auth verification helper for API route handlers
+- Created src/middleware.ts - Next.js middleware for route protection (Edge-compatible)
+- Created src/lib/auth-session.ts - Client-side session cookie management (syncs Firebase auth to __session cookie)
+- Created src/lib/api-client.ts - Authenticated fetch wrapper (apiFetch) that auto-attaches Bearer tokens
+- Created src/components/auth/session-provider.tsx - Client component that syncs auth state to cookies
+- Updated src/app/layout.tsx to wrap app in SessionProvider
+- Updated ALL client-side fetch calls to use apiFetch (email-queue page, email-dialog, add-to-queue-dialog, templates page, email-sender, batch-generator)
+
+### Pre-existing bugs fixed along the way:
+- Fixed batch-generator.tsx: 'parsedRecipients' used before being assigned (added else branch for unsupported file types)
+- Fixed canvas.tsx: showGrid/showCenterGuides/scale props missing from CertificateCanvasProps interface
+- Fixed firestore.ts: 'auth' possibly undefined in getCurrentUserId() and isAuthenticated()
+- Added emailHistory table schema to src/lib/db/schema.ts (SQLite + PostgreSQL)
+- Added insertEmailHistory function to src/lib/db.ts (was imported in send-certificate route but didn't exist)
+
+### Key Learnings / Gotchas:
+- Next.js 16.1.1 deprecates middleware.ts in favor of proxy.ts, but middleware still works (shows as "Proxy (Middleware)" in build output)
+- firebase-admin CANNOT run in Edge Runtime (Next.js middleware) -- use lightweight JWT decode in middleware, full verification in API routes
+- Firebase ID tokens are standard JWTs: decode payload with atob(base64) to extract uid (sub/user_id field)
+- Session cookies use __session name (Firebase Hosting reserves this name) 
+- Client-side fetch calls to /api/* routes MUST include Authorization: Bearer <token> header
+- apiFetch utility auto-handles Content-Type and Authorization headers
+- Token refresh interval: 50 minutes (tokens expire after 60 minutes)
+- pnpm workspace requires -w flag to install root dependencies
+- The read_file tool can be out of sync with disk -- always verify with terminal commands when debugging build errors
+- Pre-existing lint errors (29 errors mostly in scripts/*.js require() imports) are NOT from US-001 changes

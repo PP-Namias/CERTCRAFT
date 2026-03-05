@@ -6,6 +6,7 @@ import {
   ImageElement,
   CertificateTemplate,
 } from "@/types/certificates";
+import { apiFetch } from "./api-client";
 
 /**
  * Parse recipients file (JSON)
@@ -326,11 +327,8 @@ export class BatchCertificateGenerator {
 
         // Add to email queue
         try {
-          const response = await fetch("/api/email-queue", {
+          const response = await apiFetch("/api/email-queue", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
             body: JSON.stringify({
               recipientEmail: recipient.email,
               recipientName: recipient.name,

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Check, X, Plus } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 interface AddToQueueDialogProps {
   isOpen: boolean;
@@ -141,9 +142,8 @@ export default function AddToQueueDialog({
     setErrorMessage("");
 
     try {
-      const response = await fetch("/api/email-queue", {
+      const response = await apiFetch("/api/email-queue", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipientEmail: email.trim(),
           recipientName: recipientName,

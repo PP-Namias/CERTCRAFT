@@ -1,0 +1,314 @@
+{
+  "project": "CERTCRAFT",
+  "branchName": "ralph/secure-public-gmail-overhaul",
+  "description": "Make CERTCRAFT fully secure, publicly accessible, and self-service. Anyone can sign up, configure their own Gmail SMTP credentials, generate certificates, and send emails directly -- no n8n dependency required. All API routes protected, security hardened, database filters working, and comprehensive error handling throughout.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add Next.js API middleware for auth protection",
+      "description": "As a developer, I want a Next.js middleware.ts that protects all /api/* and /generator, /dashboard, /email-queue, /templates routes by verifying Firebase ID tokens server-side, so that unauthenticated users cannot access protected resources.",
+      "acceptanceCriteria": [
+        "Create src/middleware.ts that intercepts requests to protected routes",
+        "Verify Firebase ID token from Authorization: Bearer <token> header on API routes",
+        "Redirect unauthenticated users to /login for page routes",
+        "Allow /api/health, /login, /, /tutorials as public routes",
+        "Create src/lib/firebase-admin.ts for server-side token verification using firebase-admin SDK",
+        "Add firebase-admin to package.json dependencies",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Currently NO API routes have auth checks. This is the #1 security gap. Use Firebase Admin SDK for server-side token verification. The middleware should extract the token and verify it, then pass the user UID forward via a custom header like x-user-uid."
+    },
+    {
+      "id": "US-002",
+      "title": "Add security headers and CSP to next.config.ts",
+      "description": "As a security-conscious developer, I want proper security headers (CSP, HSTS, X-Frame-Options, etc.) configured in next.config.ts, so that the app is hardened against common web attacks.",
+      "acceptanceCriteria": [
+        "Add Content-Security-Policy header allowing Firebase domains and self",
+        "Add X-Frame-Options: DENY",
+        "Add X-Content-Type-Options: nosniff",
+        "Add Referrer-Policy: strict-origin-when-cross-origin",
+        "Add Strict-Transport-Security for HTTPS",
+        "Restrict remote image patterns to known domains instead of wildcard **",
+        "Add request body size limit to API routes (5MB max for certificate images)",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Currently next.config.ts has wildcard ** for HTTPS image hosts and no security headers at all. CSP must allow Firebase Auth domains, Google OAuth, and inline styles for Tailwind."
+    },
+    {
+      "id": "US-003",
+      "title": "Create user SMTP settings schema and API",
+      "description": "As a user, I want to save my own Gmail SMTP credentials (email, app password) in my profile, so that I can send certificates from my own email address without depending on n8n or any shared email service.",
+      "acceptanceCriteria": [
+        "Add userSmtpSettings table to src/lib/db/schema.ts for both SQLite and PostgreSQL",
+        "Schema: id, firebaseUid (unique), smtpHost (default smtp.gmail.com), smtpPort (default 587), smtpUser (email), smtpPass (encrypted app password), fromName, isVerified (boolean), createdAt, updatedAt",
+        "Create src/lib/encryption.ts with encrypt/decrypt functions for SMTP passwords using AES-256-GCM with a server-side ENCRYPTION_KEY env var",
+        "Add typed DB functions: upsertSmtpSettings, getSmtpSettings, deleteSmtpSettings to src/lib/db.ts",
+        "Create API route: GET/POST/DELETE /api/smtp-settings (auth required, user can only access own settings)",
+        "POST validates Gmail app password format and tests SMTP connection before saving",
+        "Passwords are NEVER returned in GET responses (return masked version like ****last4)",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "This is the core enabler for self-service email. Users generate a Gmail App Password at myaccount.google.com/apppasswords and provide it here. We use nodemailer with TLS to send via their Gmail. ENCRYPTION_KEY should be a 32-byte hex string in .env.local."
+    },
+    {
+      "id": "US-004",
+      "title": "Build SMTP settings UI page",
+      "description": "As a user, I want a settings page at /settings where I can enter my Gmail address and App Password, test the connection, and see verification status, so that I can configure email sending with a guided experience.",
+      "acceptanceCriteria": [
+        "Create src/app/settings/page.tsx protected by auth",
+        "Form fields: Gmail address, App Password (masked input), Display Name (From name)",
+        "Include step-by-step instructions for generating a Gmail App Password with a link to https://myaccount.google.com/apppasswords",
+        "Test Connection button that sends a test email to the user's own address",
+        "Show verification status: Not Configured / Testing / Verified / Failed",
+        "Save button calls POST /api/smtp-settings",
+        "Delete button to remove saved credentials",
+        "Add Settings link to the navigation/sidebar",
+        "Use shadcn/ui components (Card, Input, Button, Badge, Alert)",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "Keep the UI simple and instructive. Many users won't know what an App Password is. Include a clear callout box explaining: 1) Go to Google Account > Security > 2-Step Verification, 2) App passwords, 3) Generate for 'Mail', 4) Copy the 16-character password."
+    },
+    {
+      "id": "US-005",
+      "title": "Implement direct Gmail SMTP email sending",
+      "description": "As a user, I want certificates to be sent directly via my configured Gmail SMTP credentials instead of requiring n8n, so that the system works out of the box for anyone with a Gmail account.",
+      "acceptanceCriteria": [
+        "Add nodemailer to package.json dependencies",
+        "Create src/lib/mailer.ts with a sendCertificateEmail function that: retrieves user's SMTP settings from DB, decrypts password, creates nodemailer transport with Gmail SMTP, sends HTML email with certificate as inline image and PNG attachment",
+        "Create HTML email template in src/lib/email-template.ts with professional certificate delivery styling (responsive, works in Gmail/Outlook/Apple Mail)",
+        "Update src/app/api/send-certificate/route.ts to: first try user's SMTP settings, fall back to n8n webhook if SMTP not configured, include proper error messages for each failure mode",
+        "Update src/app/api/batch-send/route.ts similarly with SMTP-first approach",
+        "Add 1-second delay between SMTP sends to respect Gmail rate limits (max ~100/day for free accounts)",
+        "Handle Gmail-specific errors: auth failure, rate limit, blocked account",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "Gmail free accounts allow ~100 emails/day, Workspace accounts allow ~2000/day. The 1-second delay prevents triggering spam detection. Nodemailer config: { host: 'smtp.gmail.com', port: 587, secure: false, auth: { user, pass }, tls: { rejectUnauthorized: true } }. The email template should include the certificate as both an inline CID image and a downloadable attachment."
+    },
+    {
+      "id": "US-006",
+      "title": "Fix database filter implementation in getEmailQueue",
+      "description": "As a user, I want the email queue filters (status, search, date range) to actually work, so that I can find specific emails in my queue.",
+      "acceptanceCriteria": [
+        "Update getEmailQueue in src/lib/db.ts to implement status filter (WHERE status = ?)",
+        "Implement search filter (WHERE recipientName LIKE ? OR recipientEmail LIKE ?)",
+        "Implement dateFrom and dateTo filters on createdAt column",
+        "Remove all (db as any) casts -- use proper Drizzle ORM typed queries",
+        "Add limit and offset parameters for pagination support",
+        "Ensure filters work for both SQLite and PostgreSQL schemas",
+        "Add unit tests for each filter combination in src/lib/__tests__/db.test.ts",
+        "pnpm lint passes",
+        "pnpm build passes",
+        "pnpm test passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "Current getEmailQueue accepts filter params but ignores them entirely (comment says 'filtering can be added later'). Also db.ts casts everything as (db as any) which defeats TypeScript safety. Use Drizzle's where(), eq(), like(), gte(), lte() operators."
+    },
+    {
+      "id": "US-007",
+      "title": "Add per-user email queue scoping",
+      "description": "As a user, I want to only see my own email queue items, not other users' items, so that multi-user usage is properly isolated.",
+      "acceptanceCriteria": [
+        "Add firebaseUid column to emailQueue schema (text, NOT NULL, with a default for migration compatibility)",
+        "Update insertEmailQueue to require and store firebaseUid",
+        "Update getEmailQueue to filter by firebaseUid (user can only see own items)",
+        "Update deleteEmailQueue and updateEmailQueueStatus to verify ownership before modifying",
+        "Update getEmailQueueStats to scope stats to the authenticated user",
+        "Update all API routes (/api/email-queue, /api/send-certificate, /api/batch-send) to pass the authenticated user's UID from middleware",
+        "Increase queue limit from 50 to 100 per user (total across all users is uncapped)",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "Currently all queue items are in a shared global pool with a hard 50 limit. With multi-user support, each user gets their own 100-item quota. The firebaseUid comes from the middleware x-user-uid header set in US-001."
+    },
+    {
+      "id": "US-008",
+      "title": "Add rate limiting middleware for API routes",
+      "description": "As a developer, I want per-IP and per-user rate limiting on API routes, so that the system is protected against abuse and DDoS attacks.",
+      "acceptanceCriteria": [
+        "Create src/lib/rate-limiter.ts with an in-memory sliding window rate limiter",
+        "Rate limits: /api/send-certificate - 10 requests/minute per user, /api/batch-send - 2 requests/minute per user, /api/email-queue POST - 20 requests/minute per user, /api/smtp-settings - 5 requests/minute per user",
+        "Return HTTP 429 with Retry-After header when limit exceeded",
+        "Apply rate limiting in the API route handlers (not middleware, since middleware can't easily do per-route limits)",
+        "Include IP-based fallback rate limit for unauthenticated routes: 30 requests/minute",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "Use a Map<string, {count, windowStart}> for simple in-memory rate limiting. For production, this could be upgraded to Redis, but in-memory works for single-instance deployments. Key by userId for authenticated routes, by IP for public routes."
+    },
+    {
+      "id": "US-009",
+      "title": "Add input validation and sanitization layer",
+      "description": "As a developer, I want all API inputs validated and sanitized with Zod schemas, so that malformed or malicious data is rejected before reaching business logic.",
+      "acceptanceCriteria": [
+        "Add zod to package.json dependencies",
+        "Create src/lib/validators.ts with Zod schemas for: EmailQueueInput, SmtpSettingsInput, SendCertificateInput, BatchSendInput, BatchRecipient",
+        "Validate email formats strictly (not just basic regex)",
+        "Validate certificateImage is a valid base64 data URL and under 5MB",
+        "Validate subject and message lengths (max 200 chars subject, max 2000 chars message)",
+        "Sanitize HTML in message field to prevent XSS",
+        "Apply validators in all API route handlers, returning 400 with descriptive error messages",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "Current validation is just basic email regex and field presence checks. Zod gives us runtime type checking with great error messages. The certificateImage validation is important -- base64 PNGs can be huge and we need to prevent memory exhaustion."
+    },
+    {
+      "id": "US-010",
+      "title": "Add email sending status UI with real-time feedback",
+      "description": "As a user, I want to see real-time sending progress when batch-sending certificates, with clear success/failure status for each recipient, so that I know exactly what happened.",
+      "acceptanceCriteria": [
+        "Update the email queue page to show a progress bar during batch sends",
+        "Show per-recipient status: Queued -> Sending -> Sent/Failed with timestamps",
+        "Auto-refresh queue table every 5 seconds (polling) during active sends",
+        "Show Gmail daily limit warning when approaching 100 emails (or custom limit based on account type)",
+        "Add a retry button for individual failed emails",
+        "Show error details in an expandable row for failed items",
+        "Toast notifications for key events: batch started, batch complete, errors encountered",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": "The current email queue page exists but doesn't show real-time sending progress. Use polling (setInterval with fetch to GET /api/email-queue) rather than WebSockets for simplicity. The shadcn/ui Progress component works well for the progress bar."
+    },
+    {
+      "id": "US-011",
+      "title": "Add comprehensive API health check and diagnostics",
+      "description": "As a developer, I want a /api/health endpoint that reports system health (DB connection, SMTP config, Firebase), so that monitoring and debugging are straightforward.",
+      "acceptanceCriteria": [
+        "Create /api/health route.ts that returns: db (connected/error), firebase (configured/missing), smtp (per-user check if auth header provided), timestamp, version (from package.json)",
+        "Health endpoint is public (no auth required) but only returns user-specific SMTP status when authenticated",
+        "Returns HTTP 200 when all systems healthy, 503 when any critical system is down",
+        "Include response time measurements for each subsystem check",
+        "Add a health check card to the dashboard page showing system status",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": "The existing diagnose.js script only checks SQLite. This API-based health check is more useful for production monitoring and can be called by uptime services."
+    },
+    {
+      "id": "US-012",
+      "title": "Fix insertEmailHistory missing function",
+      "description": "As a developer, I want the insertEmailHistory function to actually exist and work, so that the send-certificate route doesn't fail on successful sends.",
+      "acceptanceCriteria": [
+        "Add email_history table to src/lib/db/schema.ts (or confirm emailQueue serves this purpose and refactor send-certificate to use insertEmailQueue)",
+        "If new table: id, firebaseUid, recipientEmail, recipientName, subject, status, method (smtp/n8n), sentAt, errorMessage",
+        "Add insertEmailHistory and getEmailHistory functions to src/lib/db.ts",
+        "Update send-certificate route to properly call the existing function",
+        "Add getEmailHistory API route for viewing send history",
+        "Ensure no runtime errors when sending a certificate",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": "The send-certificate route calls insertEmailHistory() which is not defined in db.ts. This is likely causing silent failures. Check if it's imported from somewhere else or if it's a bug."
+    },
+    {
+      "id": "US-013",
+      "title": "Add public landing page with auth gate",
+      "description": "As a visitor, I want the landing page (/) to clearly explain what CERTCRAFT does and have prominent Sign Up / Login buttons, so that anyone can understand and start using the platform immediately.",
+      "acceptanceCriteria": [
+        "Redesign src/app/page.tsx as a public marketing/landing page",
+        "Hero section: headline, description, CTA buttons (Get Started Free, Login)",
+        "Features section: certificate design, batch generation, email delivery, Gmail integration",
+        "How it works: 3-step process (Design -> Upload Recipients -> Send)",
+        "Include a sample certificate preview image or animation",
+        "Responsive design (mobile-first)",
+        "Unauthenticated users see landing page, authenticated users redirect to /dashboard",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": "The current landing page likely requires auth. Making it public with a clear value proposition is key for 'available to anyone'. Keep it clean and professional -- no emojis per repo policy."
+    },
+    {
+      "id": "US-014",
+      "title": "Add onboarding flow for new users",
+      "description": "As a new user who just signed up, I want a guided onboarding flow that walks me through setting up Gmail SMTP and creating my first certificate, so that I can start sending certificates within 5 minutes.",
+      "acceptanceCriteria": [
+        "Create src/components/onboarding/onboarding-wizard.tsx with a 3-step flow",
+        "Step 1: Welcome + set display name (if not set via Google OAuth)",
+        "Step 2: Configure Gmail SMTP (reuse SMTP settings form from US-004, with inline instructions)",
+        "Step 3: Quick tutorial -- create a simple certificate with a sample template",
+        "Show onboarding on first login (check if user has SMTP settings configured)",
+        "Allow skipping onboarding (button: 'Skip for now, I will set up later')",
+        "Store onboarding completion status in Firestore user profile",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": "The src/components/onboarding/ directory already exists. Check if there's existing onboarding code to build on. The key insight: users need to configure Gmail SMTP as part of onboarding or they'll be stuck."
+    },
+    {
+      "id": "US-015",
+      "title": "Add error boundary and global error handling",
+      "description": "As a user, I want to see helpful error pages instead of blank screens or raw errors when something goes wrong, so that I can understand what happened and how to fix it.",
+      "acceptanceCriteria": [
+        "Create src/app/error.tsx (App Router error boundary)",
+        "Create src/app/not-found.tsx (404 page)",
+        "Create src/app/global-error.tsx (root error boundary)",
+        "Error pages show: friendly message, error code, retry button, link to home/dashboard",
+        "Style error pages with shadcn/ui components matching the app design",
+        "Add try-catch wrapper to all API routes with consistent error response format",
+        "Log errors server-side with timestamp and request context for debugging",
+        "pnpm lint passes",
+        "pnpm build passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": "Next.js App Router has built-in error boundary support via error.tsx and not-found.tsx convention files. These provide graceful degradation for both server and client errors."
+    },
+    {
+      "id": "US-016",
+      "title": "End-to-end validation and final quality pass",
+      "description": "As a developer, I want to run a full validation pass ensuring all features work together: sign up, configure Gmail, create certificate, batch send, view queue, retry failures -- so that the system is production-ready.",
+      "acceptanceCriteria": [
+        "pnpm lint passes with zero errors",
+        "pnpm build passes with zero errors",
+        "pnpm test passes (all existing tests + any new tests still pass)",
+        "All API routes require authentication (except /api/health and public pages)",
+        "SMTP settings save, encrypt, decrypt, and test correctly",
+        "Send certificate works via user's Gmail SMTP",
+        "Batch send works with 3+ recipients via SMTP",
+        "Email queue shows per-user scoped items",
+        "Rate limiting returns 429 on abuse",
+        "Security headers present in response (check with browser devtools)",
+        "Landing page renders correctly for unauthenticated users",
+        "Dashboard redirects unauthenticated users to login",
+        "No TypeScript any casts in db.ts",
+        "Update AGENTS.md with all discovered patterns and gotchas",
+        "Update progress.txt with final status"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": "This is the final validation story. Run through the entire flow end-to-end. Fix any integration issues found. This story should be the last one tackled."
+    }
+  ]
+}
