@@ -8,7 +8,6 @@ import { EmailQueueItem, EmailQueueStats } from "@/types/email-queue";
 // The runtime db instance and table schemas are compatible at the API level,
 // but TypeScript cannot unify the two different Drizzle driver types.
 // We use a single cast to `any` here and type the return values explicitly.
-// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any
 const dbAny = db as any;
 
 /**

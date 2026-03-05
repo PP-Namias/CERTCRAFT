@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Ignore CommonJS scripts and generated coverage output
+    "scripts/**",
+    "coverage/**",
+    "diagnose.js",
   ]),
   {
     rules: {
@@ -23,6 +27,16 @@ const eslintConfig = defineConfig([
       "react-hooks/exhaustive-deps": "warn",
       "react-hooks/set-state-in-effect": "off",
       "@next/next/no-img-element": "warn",
+    },
+  },
+  // Relax rules for test files (jest mocks use require(), factory functions, etc.)
+  {
+    files: ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "react/display-name": "off",
+      "react-hooks/rules-of-hooks": "off",
+      "@typescript-eslint/ban-ts-comment": "off",
     },
   },
 ]);

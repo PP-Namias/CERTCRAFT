@@ -99,6 +99,28 @@ node diagnose.js
 
 - Next.js 16.1.1 deprecates `middleware.ts` in favor of `proxy.ts` but middleware still works (shows as "Proxy (Middleware)" in build output)
 - pnpm workspace requires `-w` flag to install root dependencies: `pnpm add -w <package>`
-- Pre-existing lint errors (29 errors mostly in `scripts/*.js` require() imports) are NOT from new changes
 - `src/components/certificate/batch-generator.tsx` uses `(global as any).fetch` pattern for test mocking -- do NOT replace with apiFetch
 - `emailHistory` table schema exists in both SQLite and PostgreSQL variants in `src/lib/db/schema.ts`
+- On Windows, `node_modules/.bin/jest` is a bash script -- always use `npx jest` instead
+- `const dbAny = db as any;` in `src/lib/db.ts` is the single intentional `as any` cast (typed function returns make it safe)
+
+## Testing (US-016)
+
+### Test Configuration
+- ESLint flat config (`eslint.config.mjs`) ignores `scripts/**`, `coverage/**`, `diagnose.js` via `globalIgnores`
+- Test files (`**/__tests__/**`, `**/*.test.*`) have relaxed ESLint rules: `no-require-imports: off`, `display-name: off`, `rules-of-hooks: off`, `ban-ts-comment: off`
+- `package.json` test scripts use `npx jest --maxWorkers=2` to prevent OOM on Windows
+- `--forceExit` is set on test/test:ci scripts because the email queue page's 5-second `setInterval` creates open handles
+
+### Known Pre-existing Test Failures
+- `src/lib/__tests__/batch-generator.test.ts` -- jsdom does not implement `HTMLCanvasElement.prototype.toDataURL`; needs `canvas` npm package or mock
+- `src/components/certificate/__tests__/canvas.test.tsx` -- expects `[data-testid="certificate-canvas"]` which no longer exists in the component
+- `src/lib/__tests__/db-functions.test.ts` -- OOM when running with full suite (passes when run alone: `npx jest db-functions`)
+- `src/app/email-queue/__tests__/page.batch-send.test.tsx` -- hangs due to component's `setInterval` + complex async init; skipped with `describe.skip`
+
+### Jest Mocking Patterns
+- firebase-admin: mock `src/lib/firebase-admin.ts` returning `{ verifyIdToken: jest.fn(), getFirebaseAdmin: jest.fn() }`
+- Rate limiter: mock `src/lib/rate-limiter.ts` returning `{ consume: jest.fn().mockResolvedValue(true) }`
+- Firestore: mock both `firebase-admin/firestore` and individual collection refs
+- `apiFetch`: mock `@/lib/api-client` with `{ apiFetch: jest.fn(), getAuthHeaders: jest.fn() }`
+- Nodemailer: mock `nodemailer` with `{ createTransport: jest.fn().mockReturnValue({ sendMail: jest.fn() }) }`

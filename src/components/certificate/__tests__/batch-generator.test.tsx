@@ -393,7 +393,7 @@ describe('BatchGenerator', () => {
     expect(endTime - startTime).toBeGreaterThanOrEqual(100);
   });
 
-  it('calls BatchCertificateGenerator.generateBatch when file uploaded', async () => {
+  it('queues certificates via email-queue API when file uploaded', async () => {
     const parseMock = require('@/lib/batch-generator').parseRecipientsFile;
     parseMock.mockResolvedValueOnce([{ name: 'Alice', email: 'alice@example.com' }]);
 
@@ -413,6 +413,7 @@ describe('BatchGenerator', () => {
     expect(generateButton).toBeEnabled()
     fireEvent.click(generateButton);
 
-    await waitFor(() => expect(generateSpy).toHaveBeenCalled());
+    // Component now posts directly to /api/email-queue instead of using BatchCertificateGenerator
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/email-queue', expect.objectContaining({ method: 'POST' })));
   });
 });
