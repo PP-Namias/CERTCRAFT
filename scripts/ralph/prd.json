@@ -56,7 +56,7 @@
         "pnpm build passes"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "This is the core enabler for self-service email. Users generate a Gmail App Password at myaccount.google.com/apppasswords and provide it here. We use nodemailer with TLS to send via their Gmail. ENCRYPTION_KEY should be a 32-byte hex string in .env.local."
     },
     {

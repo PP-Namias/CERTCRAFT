@@ -1,5 +1,12 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
-import { pgTable, text as pgText, serial, timestamp } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text as pgText,
+  serial,
+  timestamp,
+  boolean as pgBoolean,
+  integer as pgInteger,
+} from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 // Check if using PostgreSQL
@@ -80,3 +87,45 @@ export const emailHistory = isPostgres ? emailHistoryPg : emailHistorySqlite;
 
 export type EmailHistory = typeof emailHistory.$inferSelect;
 export type NewEmailHistory = typeof emailHistory.$inferInsert;
+
+// ========== User SMTP Settings Schema ==========
+
+// PostgreSQL User SMTP Settings
+export const userSmtpSettingsPg = pgTable("user_smtp_settings", {
+  id: serial("id").primaryKey(),
+  firebaseUid: pgText("firebase_uid").notNull().unique(),
+  smtpHost: pgText("smtp_host").notNull().default("smtp.gmail.com"),
+  smtpPort: pgInteger("smtp_port").notNull().default(587),
+  smtpUser: pgText("smtp_user").notNull(),
+  smtpPass: pgText("smtp_pass").notNull(), // AES-256-GCM encrypted
+  fromName: pgText("from_name").notNull(),
+  isVerified: pgBoolean("is_verified").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// SQLite User SMTP Settings
+export const userSmtpSettingsSqlite = sqliteTable("user_smtp_settings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  firebaseUid: text("firebase_uid").notNull().unique(),
+  smtpHost: text("smtp_host").notNull().default("smtp.gmail.com"),
+  smtpPort: integer("smtp_port").notNull().default(587),
+  smtpUser: text("smtp_user").notNull(),
+  smtpPass: text("smtp_pass").notNull(), // AES-256-GCM encrypted
+  fromName: text("from_name").notNull(),
+  isVerified: integer("is_verified", { mode: "boolean" }).notNull().default(false),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Export the appropriate SMTP settings schema based on database type
+export const userSmtpSettings = isPostgres
+  ? userSmtpSettingsPg
+  : userSmtpSettingsSqlite;
+
+export type UserSmtpSettings = typeof userSmtpSettings.$inferSelect;
+export type NewUserSmtpSettings = typeof userSmtpSettings.$inferInsert;

@@ -1,5 +1,6 @@
 import { db } from "./db/client";
-import { emailQueue, emailHistory } from "./db/schema";
+import { emailQueue, emailHistory, userSmtpSettings } from "./db/schema";
+import type { UserSmtpSettings } from "./db/schema";
 import { eq, sql } from "drizzle-orm";
 import { EmailQueueItem, EmailQueueStats } from "@/types/email-queue";
 
@@ -129,4 +130,78 @@ export async function insertEmailHistory(data: {
   }).returning();
 
   return result[0];
+}
+
+// ========== User SMTP Settings Operations ==========
+
+/**
+ * Get SMTP settings for a user by Firebase UID.
+ * Returns null if no settings exist for this user.
+ */
+export async function getSmtpSettings(
+  firebaseUid: string
+): Promise<UserSmtpSettings | null> {
+  const result = await (db as any)
+    .select()
+    .from(userSmtpSettings)
+    .where(eq(userSmtpSettings.firebaseUid, firebaseUid))
+    .limit(1);
+
+  return (result[0] as UserSmtpSettings) || null;
+}
+
+/**
+ * Insert or update SMTP settings for a user.
+ * Uses ON CONFLICT (firebase_uid) DO UPDATE for upsert behavior.
+ */
+export async function upsertSmtpSettings(data: {
+  firebaseUid: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser: string;
+  smtpPass: string; // Must be pre-encrypted before calling this
+  fromName: string;
+  isVerified?: boolean;
+}): Promise<UserSmtpSettings> {
+  const now = new Date().toISOString();
+  const values = {
+    firebaseUid: data.firebaseUid,
+    smtpHost: data.smtpHost || "smtp.gmail.com",
+    smtpPort: data.smtpPort || 587,
+    smtpUser: data.smtpUser,
+    smtpPass: data.smtpPass,
+    fromName: data.fromName,
+    isVerified: data.isVerified ?? false,
+    updatedAt: now,
+  };
+
+  const result = await (db as any)
+    .insert(userSmtpSettings)
+    .values(values)
+    .onConflictDoUpdate({
+      target: userSmtpSettings.firebaseUid,
+      set: {
+        smtpHost: values.smtpHost,
+        smtpPort: values.smtpPort,
+        smtpUser: values.smtpUser,
+        smtpPass: values.smtpPass,
+        fromName: values.fromName,
+        isVerified: values.isVerified,
+        updatedAt: values.updatedAt,
+      },
+    })
+    .returning();
+
+  return result[0] as UserSmtpSettings;
+}
+
+/**
+ * Delete SMTP settings for a user by Firebase UID.
+ */
+export async function deleteSmtpSettings(
+  firebaseUid: string
+): Promise<void> {
+  await (db as any)
+    .delete(userSmtpSettings)
+    .where(eq(userSmtpSettings.firebaseUid, firebaseUid));
 }

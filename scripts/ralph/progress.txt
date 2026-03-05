@@ -49,3 +49,21 @@ Date: 2026-03-05
 - CSP requires 'unsafe-inline' and 'unsafe-eval' for Next.js scripts and Tailwind inline styles
 - Firebase Auth needs connect-src for securetoken.googleapis.com, identitytoolkit.googleapis.com, and wss://*.firebaseio.com
 - frame-src needed for Firebase Auth popup workflow via *.firebaseapp.com and accounts.google.com
+
+## US-003: Create user SMTP settings schema and API (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Added userSmtpSettings table to schema.ts (dual SQLite/PostgreSQL) with firebaseUid unique constraint
+- Created src/lib/encryption.ts with AES-256-GCM encrypt/decrypt using ENCRYPTION_KEY env var
+- Added DB functions: getSmtpSettings, upsertSmtpSettings, deleteSmtpSettings to db.ts
+- Created /api/smtp-settings route with GET (masked password), POST (validates + tests SMTP), DELETE
+- Installed nodemailer@8.0.1 and @types/nodemailer@7.0.11
+- POST validates Gmail App Password format (16 lowercase letters) and tests SMTP connection before saving
+
+### Key Learnings:
+- Gmail App Passwords are 16 lowercase letters (may have spaces when displayed in groups of 4)
+- Drizzle ORM onConflictDoUpdate works as upsert with .target(column) and .set({...})
+- SQLite boolean columns use integer mode: integer('col', { mode: 'boolean' })
+- nodemailer.createTransport().verify() tests SMTP connection without sending email
+- AES-256-GCM requires 12-byte IV and produces 16-byte auth tag; store as iv:authTag:ciphertext hex format

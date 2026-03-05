@@ -19,6 +19,7 @@ importers:
       '@types/file-saver': ^2.0.7
       '@types/jest': ^30.0.0
       '@types/node': ^20
+      '@types/nodemailer': ^7.0.11
       '@types/pg': ^8.15.6
       '@types/react': ^19
       '@types/react-dom': ^19
@@ -42,6 +43,7 @@ importers:
       jszip: ^3.10.1
       lucide-react: ^0.548.0
       next: 16.1.1
+      nodemailer: ^8.0.1
       papaparse: ^5.5.3
       pg: ^8.16.3
       postgres: ^3.4.7
@@ -76,6 +78,7 @@ importers:
       jszip: 3.10.1
       lucide-react: 0.548.0_react@19.2.0
       next: 16.1.1_lh6yjnbmlemn4t264xkzt2k63q
+      nodemailer: 8.0.1
       papaparse: 5.5.3
       pg: 8.16.3
       postgres: 3.4.7
@@ -93,6 +96,7 @@ importers:
       '@types/file-saver': 2.0.7
       '@types/jest': 30.0.0
       '@types/node': 20.19.27
+      '@types/nodemailer': 7.0.11
       '@types/pg': 8.16.0
       '@types/react': 19.2.7
       '@types/react-dom': 19.2.3_@types+react@19.2.7
@@ -3463,6 +3467,12 @@ packages:
     resolution: {integrity: sha512-N2clP5pJhB2YnZJ3PIHFk5RkygRX5WO/5f0WC08tp0wd+sv0rsJk3MqWn3CbNmT2J505a5336jaQj4ph1AdMug==}
     dependencies:
       undici-types: 6.21.0
+
+  /@types/nodemailer/7.0.11:
+    resolution: {integrity: sha512-E+U4RzR2dKrx+u3N4DlsmLaDC6mMZOM/TPROxA0UAPiTgI0y4CEFBmZE+coGWTjakDriRsXG368lNk1u9Q0a2g==}
+    dependencies:
+      '@types/node': 20.19.27
+    dev: true
 
   /@types/pg/8.16.0:
     resolution: {integrity: sha512-RmhMd/wD+CF8Dfo+cVIy3RR5cl8CyfXQ0tGgW6XBL8L4LM/UTEbNXYRbLwU6w+CgrKBNbrQWt4FUtTfaU5jSYQ==}
@@ -7447,6 +7457,11 @@ packages:
   /node-releases/2.0.27:
     resolution: {integrity: sha512-nmh3lCkYZ3grZvqcCH+fjmQ7X+H0OeZgP40OierEaAptX4XofMh5kwNbWh7lBduUzCcV/8kZ+NDLCwm2iorIlA==}
     dev: true
+
+  /nodemailer/8.0.1:
+    resolution: {integrity: sha512-5kcldIXmaEjZcHR6F28IKGSgpmZHaF1IXLWFTG+Xh3S+Cce4MiakLtWY+PlBU69fLbRa8HlaGIrC/QolUpHkhg==}
+    engines: {node: '>=6.0.0'}
+    dev: false
 
   /normalize-path/3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
