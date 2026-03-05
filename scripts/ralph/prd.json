@@ -190,7 +190,7 @@
         "pnpm build passes"
       ],
       "priority": 10,
-      "passes": false,
+      "passes": true,
       "notes": "The current email queue page exists but doesn't show real-time sending progress. Use polling (setInterval with fetch to GET /api/email-queue) rather than WebSockets for simplicity. The shadcn/ui Progress component works well for the progress bar."
     },
     {

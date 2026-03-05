@@ -4,6 +4,7 @@ import "../styles/globals.css";
 import Footer from "@/components/layout/footer";
 import AppLayout from "@/components/layout/app-layout";
 import SessionProvider from "@/components/auth/session-provider";
+import { Toaster } from "sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,6 +37,7 @@ export default function RootLayout({
             {children}
           </AppLayout>
           <Footer />
+          <Toaster richColors position="bottom-right" />
         </SessionProvider>
       </body>
     </html>

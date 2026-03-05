@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import QueueStats from "@/components/email-queue/queue-stats";
 import QueueFilters from "@/components/email-queue/queue-filters";
 import QueueActions from "@/components/email-queue/queue-actions";
 import QueueTable from "@/components/email-queue/queue-table";
+import SendProgressBar, { SendProgress } from "@/components/email-queue/send-progress";
 import SidebarNav from "@/components/layout/sidebar-nav";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +15,11 @@ import {
   EmailQueueFilters,
   EmailQueueStats,
 } from "@/types/email-queue";
-import { ArrowLeft, Mail, Loader2 } from "lucide-react";
+import { ArrowLeft, Mail, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { toast } from "sonner";
+
+const GMAIL_DAILY_LIMIT = 100;
 
 export default function EmailQueuePage() {
   const router = useRouter();
@@ -32,9 +36,17 @@ export default function EmailQueuePage() {
   const [isSending, setIsSending] = useState(false);
   const [viewItem, setViewItem] = useState<EmailQueueItem | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [sendProgress, setSendProgress] = useState<SendProgress>({
+    total: 0,
+    sent: 0,
+    failed: 0,
+    current: "",
+    isActive: false,
+  });
+  const prevSentCount = useRef(0);
 
   // Fetch queue items
-  const fetchQueue = async () => {
+  const fetchQueue = useCallback(async () => {
     try {
       const params = new URLSearchParams();
       if (filters.status) params.append("status", filters.status);
@@ -52,22 +64,25 @@ export default function EmailQueuePage() {
       }
     } catch (error) {
       console.error("Failed to fetch queue:", error);
-      alert("Failed to load email queue");
+      toast.error("Failed to load email queue");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [filters]);
 
   useEffect(() => {
     fetchQueue();
 
-    // Auto-refresh every 5 seconds to show real-time status updates from n8n
+    // Auto-refresh every 5 seconds to show real-time status updates
     const interval = setInterval(() => {
       fetchQueue();
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [filters]);
+  }, [fetchQueue]);
+
+  // Gmail daily limit warning
+  const showLimitWarning = stats.sent >= GMAIL_DAILY_LIMIT * 0.8;
 
   // Send selected emails
   const handleSendSelected = async () => {
@@ -78,7 +93,20 @@ export default function EmailQueuePage() {
     );
     if (!confirmed) return;
 
+    // Initialize progress bar
+    const sendingItems = items.filter((i) => selectedIds.includes(i.id));
+    prevSentCount.current = stats.sent;
+    setSendProgress({
+      total: selectedIds.length,
+      sent: 0,
+      failed: 0,
+      current: sendingItems[0]?.recipientName || "",
+      isActive: true,
+    });
+
     setIsSending(true);
+    toast.info(`Batch send started: ${selectedIds.length} email(s)`);
+
     try {
       const response = await apiFetch("/api/batch-send", {
         method: "POST",
@@ -88,21 +116,39 @@ export default function EmailQueuePage() {
       const data = await response.json();
 
       if (data.success) {
-        alert(data.message);
+        const { results } = data;
+        setSendProgress({
+          total: selectedIds.length,
+          sent: results?.success || selectedIds.length,
+          failed: results?.failed || 0,
+          current: "",
+          isActive: false,
+        });
+
+        if (results?.failed > 0) {
+          toast.warning(
+            `Batch complete: ${results.success} sent, ${results.failed} failed`
+          );
+        } else {
+          toast.success(data.message || `All ${selectedIds.length} emails sent!`);
+        }
+
         setSelectedIds([]);
         fetchQueue();
       } else {
-        alert("Failed to send emails: " + data.error);
+        setSendProgress((prev) => ({ ...prev, isActive: false }));
+        toast.error("Failed to send emails: " + data.error);
       }
     } catch (error) {
       console.error("Send error:", error);
-      alert("Network error. Please check your internet connection.");
+      setSendProgress((prev) => ({ ...prev, isActive: false }));
+      toast.error("Network error. Please check your internet connection.");
     } finally {
       setIsSending(false);
     }
   };
 
-  // Send single email directly via n8n webhook
+  // Send single email directly
   const handleSendOne = async (id: number) => {
     const confirmed = confirm("Send this email now?");
     if (!confirmed) return;
@@ -112,7 +158,7 @@ export default function EmailQueuePage() {
       // Find the item from the current items list
       const item = items.find((i) => i.id === id);
       if (!item) {
-        alert("Email not found in queue");
+        toast.error("Email not found in queue");
         return;
       }
 
@@ -121,7 +167,9 @@ export default function EmailQueuePage() {
         prev.map((i) => (i.id === id ? { ...i, status: "sending" } : i))
       );
 
-      // Call the send-certificate API which uses n8n webhook
+      toast.info(`Sending to ${item.recipientName}...`);
+
+      // Call the send-certificate API
       const response = await apiFetch("/api/send-certificate", {
         method: "POST",
         body: JSON.stringify({
@@ -146,7 +194,7 @@ export default function EmailQueuePage() {
           }),
         });
 
-        alert("Email sent successfully!");
+        toast.success(`Email sent to ${item.recipientName}!`);
         fetchQueue();
       } else {
         // Mark as failed
@@ -159,7 +207,7 @@ export default function EmailQueuePage() {
           }),
         });
 
-        alert("Failed to send email: " + data.error);
+        toast.error("Failed to send: " + (data.error || "Unknown error"));
         fetchQueue();
       }
     } catch (error) {
@@ -180,10 +228,30 @@ export default function EmailQueuePage() {
         console.error("Failed to update status:", e);
       }
 
-      alert("Network error. Please check your internet connection.");
+      toast.error("Network error. Please check your internet connection.");
       fetchQueue();
     } finally {
       setIsSending(false);
+    }
+  };
+
+  // Retry a failed email (reset to pending, then send)
+  const handleRetry = async (id: number) => {
+    try {
+      // Reset to pending first
+      await apiFetch("/api/email-queue", {
+        method: "PATCH",
+        body: JSON.stringify({ id, status: "pending", errorMessage: null }),
+      });
+
+      toast.info("Retrying email...");
+      fetchQueue();
+
+      // Then send it
+      handleSendOne(id);
+    } catch (error) {
+      console.error("Retry error:", error);
+      toast.error("Failed to retry email");
     }
   };
 
@@ -205,10 +273,10 @@ export default function EmailQueuePage() {
 
       setSelectedIds([]);
       fetchQueue();
-      alert("Deleted successfully!");
+      toast.success(`Deleted ${selectedIds.length} email(s)`);
     } catch (error) {
       console.error("Delete error:", error);
-      alert("Failed to delete emails");
+      toast.error("Failed to delete emails");
     }
   };
 
@@ -220,10 +288,10 @@ export default function EmailQueuePage() {
     try {
       await apiFetch(`/api/email-queue?id=${id}`, { method: "DELETE" });
       fetchQueue();
-      alert("Deleted successfully!");
+      toast.success("Email deleted");
     } catch (error) {
       console.error("Delete error:", error);
-      alert("Failed to delete email");
+      toast.error("Failed to delete email");
     }
   };
 
@@ -283,6 +351,29 @@ export default function EmailQueuePage() {
           <QueueStats stats={stats} />
         </motion.div>
 
+        {/* Gmail Daily Limit Warning */}
+        {showLimitWarning && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            className="mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3 flex items-center gap-3"
+          >
+            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div className="text-sm">
+              <span className="font-medium text-amber-800 dark:text-amber-300">
+                Gmail daily limit warning:
+              </span>{" "}
+              <span className="text-amber-700 dark:text-amber-400">
+                You have sent {stats.sent} emails today. Gmail free accounts allow ~{GMAIL_DAILY_LIMIT} emails/day.
+                Sending more may result in temporary blocks.
+              </span>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Send Progress Bar */}
+        <SendProgressBar progress={sendProgress} />
+
         {/* Filters */}
         <motion.div
           initial={{ y: 20, opacity: 0 }}
@@ -340,6 +431,7 @@ export default function EmailQueuePage() {
                 onSelectionChange={setSelectedIds}
                 onDelete={handleDeleteOne}
                 onSend={handleSendOne}
+                onRetry={handleRetry}
                 onView={setViewItem}
               />
             </motion.div>
@@ -460,6 +552,18 @@ export default function EmailQueuePage() {
                     >
                       <Mail className="w-4 h-4 mr-2" />
                       Send Now
+                    </Button>
+                  )}
+                  {viewItem.status === "failed" && (
+                    <Button
+                      onClick={() => {
+                        setViewItem(null);
+                        handleRetry(viewItem.id);
+                      }}
+                      className="bg-amber-600 hover:bg-amber-700 text-white"
+                    >
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Retry
                     </Button>
                   )}
                   <Button variant="outline" onClick={() => setViewItem(null)}>

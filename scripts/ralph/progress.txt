@@ -148,3 +148,26 @@ Date: 2026-03-05
 - SmtpSettingsInputSchema handles structural validation (required fields, email format) while business rules (16-char app password format) stay in the route handler
 - validateInput() returns { success, data, errors } for consistent 400 response formatting across all routes
 - BatchSendInputSchema enforces max 50 items, replacing the manual 429 response with a 400 Zod validation error
+
+## US-010: Add email sending status UI with real-time feedback (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Installed sonner@2.0.7 for toast notifications
+- Added Toaster component to root layout (richColors, bottom-right position)
+- Created src/components/email-queue/send-progress.tsx with animated progress bar (framer-motion)
+- Progress bar shows: total/completed count, percentage, sent vs failed breakdown, current recipient name
+- Replaced all alert() calls with toast.success/error/warning/info throughout email-queue page
+- Added Gmail daily limit warning banner (appears when sent >= 80% of 100 limit)
+- Added retry button for failed emails (inline icon button + dropdown menu item + view dialog button)
+- handleRetry resets to pending via PATCH then re-sends
+- Added expandable error details row in queue-table (click chevron to expand red error row with AlertTriangle icon)
+- Updated QueueTable to accept optional onRetry prop
+- Auto-refresh every 5s already existed (preserved via useCallback + proper deps)
+
+### Key Learnings:
+- sonner integrates easily with Next.js -- just add Toaster to layout and import toast where needed
+- React.Fragment needed because AnimatePresence children need adjacent error-expand rows
+- useCallback for fetchQueue prevents stale closure in useEffect interval
+- Progress bar tracks batch status via pre/post API call state (not polling-based) since batch-send returns all results at once
+- QueueTable onRetry prop is optional to maintain backward compatibility with existing tests
