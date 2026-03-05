@@ -8,6 +8,7 @@ import {
 } from "@/lib/db";
 import { getUserUid } from "@/lib/verify-auth";
 import { checkRateLimit, emailQueuePostLimit } from "@/lib/rate-limiter";
+import { EmailQueueInputSchema, validateInput } from "@/lib/validators";
 
 // GET - Fetch all email queue items with filters (scoped to user)
 export async function GET(request: NextRequest) {
@@ -68,26 +69,17 @@ export async function POST(request: NextRequest) {
     if (limitResponse) return limitResponse;
 
     const body = await request.json();
-    const {
-      recipientEmail,
-      recipientName,
-      subject,
-      message,
-      certificateImage,
-    } = body;
 
-    if (
-      !recipientEmail ||
-      !recipientName ||
-      !subject ||
-      !message ||
-      !certificateImage
-    ) {
+    // Validate input with Zod
+    const validation = validateInput(EmailQueueInputSchema, body);
+    if (!validation.success) {
       return NextResponse.json(
-        { success: false, error: "Missing required fields" },
+        { success: false, error: "Validation failed", details: validation.errors },
         { status: 400 }
       );
     }
+
+    const { recipientEmail, recipientName, subject, message, certificateImage } = validation.data;
 
     // Check per-user queue size limit (100 per user)
     const stats = await getEmailQueueStats(uid);

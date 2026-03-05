@@ -3,6 +3,7 @@ import { insertEmailHistory } from "@/lib/db";
 import { sendCertificateEmail } from "@/lib/mailer";
 import { getUserUid } from "@/lib/verify-auth";
 import { checkRateLimit, sendCertificateLimit, ipFallbackLimit } from "@/lib/rate-limiter";
+import { SendCertificateInputSchema, validateInput } from "@/lib/validators";
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,10 +18,20 @@ export async function POST(request: NextRequest) {
     if (limitResponse) return limitResponse;
 
     const body = await request.json();
+
+    // Validate input with Zod
+    const validation = validateInput(SendCertificateInputSchema, body);
+    if (!validation.success) {
+      return NextResponse.json(
+        { success: false, error: "Validation failed", details: validation.errors },
+        { status: 400 }
+      );
+    }
+
     // Normalize incoming field names (support both snake_case and camelCase)
     const email = body.email || body.recipient_email || body.recipientEmail;
-    const subject = body.subject;
-    const message = body.message;
+    const subject = validation.data.subject;
+    const message = validation.data.message;
     const certificateImage =
       body.certificateImage ||
       body.certificate_image ||
@@ -28,23 +39,6 @@ export async function POST(request: NextRequest) {
       body.certificate;
     const recipientName =
       body.recipientName || body.recipient_name || body.recipient;
-
-    // Validation
-    if (!email || !subject || !message || !certificateImage) {
-      return NextResponse.json(
-        { success: false, error: "Missing required fields" },
-        { status: 400 }
-      );
-    }
-
-    // Basic email format validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid email format" },
-        { status: 400 }
-      );
-    }
 
     // Get the authenticated user UID (set by middleware)
     const uidForSend = uid || "anonymous";

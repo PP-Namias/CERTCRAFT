@@ -3,6 +3,7 @@ import { updateEmailQueueStatus, getEmailQueue } from "@/lib/db";
 import { sendCertificateEmail } from "@/lib/mailer";
 import { getUserUid } from "@/lib/verify-auth";
 import { checkRateLimit, batchSendLimit } from "@/lib/rate-limiter";
+import { BatchSendInputSchema, validateInput } from "@/lib/validators";
 
 // 1-second delay between sends to respect Gmail rate limits
 const SEND_DELAY_MS = 1000;
@@ -25,24 +26,18 @@ export async function POST(request: NextRequest) {
     const limitResponse = checkRateLimit("/api/batch-send", uid, batchSendLimit);
     if (limitResponse) return limitResponse;
 
-    const { ids } = await request.json();
+    const body = await request.json();
 
-    if (!ids || !Array.isArray(ids) || ids.length === 0) {
-      return NextResponse.json({ error: "No items selected" }, { status: 400 });
-    }
-
-    // Limit batch size to 50 to prevent server overload
-    if (ids.length > 50) {
+    // Validate input with Zod
+    const validation = validateInput(BatchSendInputSchema, body);
+    if (!validation.success) {
       return NextResponse.json(
-        {
-          error: "Batch size limit exceeded",
-          message: "Maximum 50 emails can be sent at once",
-          requested: ids.length,
-          limit: 50,
-        },
-        { status: 429 }
+        { success: false, error: "Validation failed", details: validation.errors },
+        { status: 400 }
       );
     }
+
+    const { ids } = validation.data;
 
     // Fetch items scoped to the authenticated user
     const allUserItems = await getEmailQueue({ firebaseUid: uid, limit: 200 });

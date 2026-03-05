@@ -13,6 +13,7 @@ import { encrypt, decrypt, maskPassword } from "@/lib/encryption";
 import { getUserUid } from "@/lib/verify-auth";
 import nodemailer from "nodemailer";
 import { checkRateLimit, smtpSettingsLimit } from "@/lib/rate-limiter";
+import { SmtpSettingsInputSchema, validateInput } from "@/lib/validators";
 
 /**
  * GET /api/smtp-settings
@@ -99,40 +100,20 @@ export async function POST(request: NextRequest) {
     if (limitResponse) return limitResponse;
 
     const body = await request.json();
-    const { smtpUser, smtpPass, fromName, smtpHost, smtpPort } = body;
 
-    // Validate required fields
-    if (!smtpUser || !smtpPass || !fromName) {
+    // Validate input with Zod
+    const validation = validateInput(SmtpSettingsInputSchema, body);
+    if (!validation.success) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Missing required fields: smtpUser, smtpPass, fromName",
-        },
+        { success: false, error: "Validation failed", details: validation.errors },
         { status: 400 }
       );
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(smtpUser)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid email address for smtpUser" },
-        { status: 400 }
-      );
-    }
+    const { smtpUser, smtpPass, fromName, smtpHost, smtpPort } = validation.data;
 
-    // Validate Gmail App Password format (16 lowercase letters, may have spaces)
+    // Clean the app password (remove spaces)
     const cleanedPass = smtpPass.replace(/\s/g, "");
-    if (!/^[a-z]{16}$/.test(cleanedPass)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            "Invalid Gmail App Password format. It should be 16 lowercase letters (spaces allowed). Generate one at https://myaccount.google.com/apppasswords",
-        },
-        { status: 400 }
-      );
-    }
 
     // Test SMTP connection before saving
     const host = smtpHost || "smtp.gmail.com";

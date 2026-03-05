@@ -129,3 +129,22 @@ Date: 2026-03-05
 - Composite key "route:identifier" prevents cross-route count interference
 - setInterval.unref() prevents the cleanup timer from keeping the process alive
 - send-certificate needed uid variable rename to avoid shadowing (uid for rate limit, uidForSend for mailer)
+
+## US-009: Add input validation and sanitization layer (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Installed zod@4.3.6 (Zod v4 with "zod/v4" import path)
+- Created src/lib/validators.ts with 5 Zod schemas: EmailQueueInputSchema, SmtpSettingsInputSchema, SendCertificateInputSchema, BatchSendInputSchema, BatchRecipientSchema
+- Added validateInput() helper function for consistent parse + error formatting
+- Applied Zod validation in all 4 API route POST handlers: email-queue, send-certificate, batch-send, smtp-settings
+- Validation includes: strict email (z.email()), base64 data URL with 5MB limit, subject max 200 chars, message max 2000 chars, HTML stripping via stripHtml()
+- Batch send validates ids array is non-empty with max 50 items
+- SMTP settings validation preserved Gmail App Password format check as business logic after Zod structural validation
+
+### Key Learnings:
+- Zod v4 uses import from "zod/v4" NOT just "zod"
+- z.record() in Zod v4 requires two arguments: z.record(keySchema, valueSchema) -- single-arg form is invalid
+- SmtpSettingsInputSchema handles structural validation (required fields, email format) while business rules (16-char app password format) stay in the route handler
+- validateInput() returns { success, data, errors } for consistent 400 response formatting across all routes
+- BatchSendInputSchema enforces max 50 items, replacing the manual 429 response with a 400 Zod validation error
