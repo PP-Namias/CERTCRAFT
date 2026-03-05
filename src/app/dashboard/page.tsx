@@ -1,14 +1,15 @@
 // src/app/dashboard/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import ProtectedRoute from "@/components/auth/protected-route";
 import { useAuth } from "@/hooks/use-auth";
 import OnboardingTour from "@/components/onboarding/tour";
-import { Mail, Layout, Video } from "lucide-react";
+import { Mail, Layout, Video, Activity, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 const cardVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -22,6 +23,24 @@ function DashboardContent() {
   const router = useRouter();
   const { user } = useAuth();
   const [showTour, setShowTour] = useState(false);
+  const [healthData, setHealthData] = useState<{
+    status: string;
+    checks: Array<{ name: string; status: string; responseTimeMs: number; details?: string }>;
+  } | null>(null);
+
+  const fetchHealth = useCallback(async () => {
+    try {
+      const response = await apiFetch("/api/health");
+      const data = await response.json();
+      setHealthData(data);
+    } catch {
+      // silently fail -- health check is informational
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchHealth();
+  }, [fetchHealth]);
 
   useEffect(() => {
     // Check if user has seen the tour before
@@ -242,6 +261,56 @@ function DashboardContent() {
                 </motion.div>
               </motion.div>
             </div>
+
+          {/* System Health Card */}
+          {healthData && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.5 }}
+              className="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-(--neutral-200) dark:border-(--neutral-800) p-6 mb-8"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <Activity className="w-5 h-5 text-blue-600" />
+                <h3 className="text-lg font-bold text-(--neutral-800) dark:text-(--neutral-100)">
+                  System Status
+                </h3>
+                <span className={`ml-auto text-xs px-2 py-1 rounded-full font-medium ${
+                  healthData.status === "healthy"
+                    ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
+                    : healthData.status === "degraded"
+                      ? "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300"
+                      : "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300"
+                }`}>
+                  {healthData.status.toUpperCase()}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {healthData.checks.map((check) => (
+                  <div
+                    key={check.name}
+                    className="flex items-center gap-2 bg-gray-50 dark:bg-zinc-900 rounded-lg p-3"
+                  >
+                    {check.status === "healthy" ? (
+                      <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
+                    ) : check.status === "degraded" ? (
+                      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-red-500 shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-gray-700 dark:text-gray-300 capitalize">
+                        {check.name.replace(/_/g, " ")}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        {check.details || check.status}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
 
           {/* Info Section */}
           <motion.div

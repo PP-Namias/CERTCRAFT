@@ -207,7 +207,7 @@
         "pnpm build passes"
       ],
       "priority": 11,
-      "passes": false,
+      "passes": true,
       "notes": "The existing diagnose.js script only checks SQLite. This API-based health check is more useful for production monitoring and can be called by uptime services."
     },
     {

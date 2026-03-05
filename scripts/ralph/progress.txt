@@ -171,3 +171,21 @@ Date: 2026-03-05
 - useCallback for fetchQueue prevents stale closure in useEffect interval
 - Progress bar tracks batch status via pre/post API call state (not polling-based) since batch-send returns all results at once
 - QueueTable onRetry prop is optional to maintain backward compatibility with existing tests
+
+## US-011: Add comprehensive API health check and diagnostics (COMPLETED)
+Date: 2026-03-05
+
+### What was done:
+- Created /api/health/route.ts with comprehensive system health checks
+- Checks: database (via testConnection), firebase config (env vars), firebase_admin, smtp (per-user if authenticated), n8n_webhook
+- Returns HTTP 200 for healthy/degraded, 503 for unhealthy
+- Each check includes response time measurement in milliseconds
+- Returns version, uptime, timestamp, overall status
+- Added health status card to dashboard page with grid of check results
+- Card shows colored icons (green=healthy, amber=degraded, red=unhealthy) with details
+
+### Key Learnings:
+- Health endpoint is already in PUBLIC_API_ROUTES from US-001 middleware setup
+- getUserUid returns null for unauthenticated requests so SMTP check is optional
+- process.uptime() gives Node.js process uptime in seconds
+- testConnection from db.ts already exists and works well for health checks
